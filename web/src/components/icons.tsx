@@ -56,8 +56,10 @@ export const IconBell = () => (
   <svg viewBox="0 0 24 24" {...base}><path d="M18 8a6 6 0 0 0-12 0c0 6-2 6-2 8h16c0-2-2-2-2-8m-8 11a2 2 0 0 0 4 0" /></svg>
 )
 export const PulseMark = () => (
-  <svg className="pulse-mark" viewBox="0 0 64 64" aria-hidden="true">
-    <rect width="64" height="64" rx="16" fill="var(--accent)" />
-    <path className="pulse-mark-line" pathLength="100" d="M8 36h12l5-14 8 26 6-18 4 6h13" fill="none" stroke="var(--accent-ink)" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
+  <span className="pulse-mark" aria-hidden="true">
+    <img src="/icons/icon-64.png" width="32" height="32" alt="" />
+    <svg className="pulse-mark-signal" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+      <path d="M30 55h14l4.5 7 6.5-11 3 4h3" pathLength="100" />
+    </svg>
+  </span>
 )

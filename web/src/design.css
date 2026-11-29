@@ -70,7 +70,6 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -0.025em; }
 .topbar { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
 .topbar-inner { display: flex; align-items: center; gap: 12px; max-width: 1600px; margin: 0 auto; min-height: var(--topbar-h); padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 .topbar .brand { margin: 0; gap: 10px; font-size: 1.15rem; font-weight: 750; letter-spacing: -0.03em; color: var(--ink); flex: none; min-height: 44px; }
-.topbar .brand svg { width: 30px; height: 30px; }
 .topnav { display: none; }
 .topbar-tools { margin-left: auto; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .topbar-add { display: none; }
