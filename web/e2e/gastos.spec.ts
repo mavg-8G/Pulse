@@ -1,6 +1,6 @@
 import { apiGet, apiPost, expect, register, test } from './helpers'
 
-test('registrar, editar, buscar y borrar un gasto', async ({ page }) => {
+test('registrar, editar, buscar y borrar un gasto', async ({ page, isMobile }) => {
   await register(page)
   await apiPost(page, '/api/accounts', { name: 'Visa Pichincha', type: 'credit_card', card_suffix: '989', institution: 'Banco Pichincha' })
   // La preparación por API no invalida la caché de consultas del navegador.
@@ -9,6 +9,12 @@ test('registrar, editar, buscar y borrar un gasto', async ({ page }) => {
   // Nuevo gasto desde el botón principal (tab bar en móvil, barra lateral en escritorio)
   await page.getByRole('button', { name: 'Nuevo gasto' }).first().click()
   const sheet = page.getByRole('dialog', { name: 'Nuevo gasto' })
+  if (isMobile) {
+    const account = await sheet.getByLabel('Cuenta', { exact: true }).boundingBox()
+    const date = await sheet.getByLabel('Fecha y hora').boundingBox()
+    expect(date!.x).toBeCloseTo(account!.x, 0)
+    expect(date!.width).toBeCloseTo(account!.width, 0)
+  }
   await sheet.getByLabel('Monto').fill('17,68')
   await sheet.getByRole('button', { name: /Comida/ }).click()
   await sheet.getByLabel('Cuenta').selectOption({ label: 'Visa Pichincha (…989)' })
@@ -57,9 +63,10 @@ test('registrar, editar, buscar y borrar un gasto', async ({ page }) => {
   expect(list.total).toBe(0)
 })
 
-test('las cuentas validan los últimos dígitos de la tarjeta', async ({ page }) => {
+test('las cuentas se pueden crear y editar desde Ajustes', async ({ page }) => {
   await register(page)
-  await page.goto('/ajustes/cuentas')
+  await page.getByRole('link', { name: 'Ajustes', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Secciones de ajustes' }).getByRole('link', { name: 'Cuentas y tarjetas', exact: true }).click()
   await page.getByRole('button', { name: 'Agregar cuenta' }).click()
   const sheet = page.getByRole('dialog', { name: 'Nueva cuenta' })
   await sheet.getByLabel('Nombre').fill('Titanium Visa')
@@ -67,4 +74,10 @@ test('las cuentas validan los últimos dígitos de la tarjeta', async ({ page })
   await sheet.getByLabel('Últimos dígitos').fill('666')
   await sheet.getByRole('button', { name: 'Guardar cuenta' }).click()
   await expect(page.getByText('termina en 666')).toBeVisible()
+
+  await page.getByRole('button', { name: /Titanium Visa/ }).click()
+  const edit = page.getByRole('dialog', { name: 'Editar cuenta' })
+  await edit.getByLabel('Nombre').fill('Visa personal')
+  await edit.getByRole('button', { name: 'Guardar cuenta' }).click()
+  await expect(page.getByRole('button', { name: /Visa personal/ })).toBeVisible()
 })

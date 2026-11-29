@@ -1,13 +1,15 @@
 import { useEffect, useState, type ComponentType } from 'react'
+import { Link } from 'react-router-dom'
 import { IconBell, IconChevronRight, IconExchange, IconKey, IconMail, IconReport, IconSettings, IconWallet } from './icons'
 
-type Section = { id: string; label: string; icon: ComponentType }
+type Section = { label: string; icon: ComponentType } & ({ id: string; to?: never } | { to: string; id?: never })
 const groups: { label: string; sections: Section[] }[] = [
   { label: 'Personal', sections: [
     { id: 'h-look', label: 'Apariencia', icon: IconSettings },
     { id: 'h-notifications', label: 'Notificaciones', icon: IconBell },
   ] },
   { label: 'Finanzas', sections: [
+    { to: '/ajustes/cuentas', label: 'Cuentas y tarjetas', icon: IconWallet },
     { id: 'h-data', label: 'Tus datos', icon: IconWallet },
     { id: 'h-gmail', label: 'Correo del banco', icon: IconMail },
     { id: 'h-exchange', label: 'Cambio de moneda', icon: IconExchange },
@@ -38,15 +40,16 @@ export function SettingsNavigation({ admin }: { admin: boolean }) {
         <div className="settings-nav-group" key={group.label}>
           <p>{group.label}</p>
           <ul>
-            {group.sections.filter(({ id }) => id !== 'h-backup' || admin).map(({ id, label, icon: Icon }) => (
-              <li key={id}>
-                <a href={`#${id}`} aria-current={hash === `#${id}` ? 'location' : undefined}>
-                  <span className="settings-icon"><Icon /></span>
-                  <span>{label}</span>
-                  <span className="settings-nav-chevron"><IconChevronRight /></span>
-                </a>
+            {group.sections.filter(({ id }) => id !== 'h-backup' || admin).map(({ id, to, label, icon: Icon }) => {
+              const content = <>
+                <span className="settings-icon"><Icon /></span>
+                <span>{label}</span>
+                <span className="settings-nav-chevron"><IconChevronRight /></span>
+              </>
+              return <li key={to ?? id}>
+                {to ? <Link to={to}>{content}</Link> : <a href={`#${id}`} aria-current={hash === `#${id}` ? 'location' : undefined}>{content}</a>}
               </li>
-            ))}
+            })}
           </ul>
         </div>
       ))}

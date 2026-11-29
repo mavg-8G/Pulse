@@ -138,6 +138,10 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -0.025em; }
 .icon-btn { width: 44px; height: 44px; border-radius: 10px; }
 .text-link { color: var(--accent); font-size: 0.85rem; }
 .input, .select, .textarea { min-height: 44px; border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 1rem; border-color: var(--line); transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out); }
+/* iOS WebKit sizes padded date controls as content-box with native appearance (bug 301648). */
+@media (max-width: 1023px) {
+  .tx-form input[type='datetime-local'] { appearance: none; min-inline-size: 0; }
+}
 .input:hover, .select:hover, .textarea:hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
 .input::placeholder, .textarea::placeholder { color: var(--ink-3); opacity: 1; }
 .select option { background: var(--surface); color: var(--ink); }
