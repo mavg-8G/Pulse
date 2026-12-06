@@ -273,7 +273,7 @@ func (c *Config) loadBackup(get func(k, def string) string) []error {
 	for _, r := range strings.FieldsFunc(c.BackupAgeRecipients, func(r rune) bool { return r == ',' || r == ' ' }) {
 		n++
 		if !reAgeRecipient.MatchString(r) {
-			errs = append(errs, fmt.Errorf("PULSE_BACKUP_AGE_RECIPIENTS: %q no es una clave pública age (age1…)", r))
+			errs = append(errs, fmt.Errorf("PULSE_BACKUP_AGE_RECIPIENTS: el destinatario %d no es una clave pública age (age1…)", n))
 		}
 	}
 	if n == 0 {

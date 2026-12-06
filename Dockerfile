@@ -2,11 +2,11 @@
 # Pulse: imagen final ≈ 12 MB (binario estático + distroless, sin shell).
 
 # CI pasa estos valores desde .node-version y go.mod. Los defaults permiten construir localmente.
-ARG NODE_VERSION=26.13.0
+ARG NODE_VERSION=26.14.0
 ARG GO_VERSION=1.27.4
 
 # 1) Frontend (React + Vite) → internal/webui/dist
-FROM node:${NODE_VERSION}-alpine3.24@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 AS web
+FROM node:${NODE_VERSION}-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS web
 ARG NODE_VERSION
 RUN test "$(node --version)" = "v${NODE_VERSION}"
 WORKDIR /src/web

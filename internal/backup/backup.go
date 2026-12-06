@@ -63,7 +63,7 @@ func ParseRecipients(list string) ([]age.Recipient, error) {
 	for _, f := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
 		r, err := age.ParseX25519Recipient(f)
 		if err != nil {
-			return nil, fmt.Errorf("clave pública age inválida %q: %w", f, err)
+			return nil, fmt.Errorf("clave pública age inválida en el destinatario %d", len(out)+1)
 		}
 		out = append(out, r)
 	}

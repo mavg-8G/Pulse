@@ -346,6 +346,10 @@ func TestWebDAVYDestinatarios(t *testing.T) {
 	if _, err := ParseRecipients("age1nope"); err == nil {
 		t.Fatal("clave inválida")
 	}
+	const privateKey = "AGE-SECRET-KEY-1XXXX"
+	if _, err := ParseRecipients(privateKey); err == nil || strings.Contains(err.Error(), privateKey) {
+		t.Fatal("se debe rechazar una clave privada sin incluirla en el error")
+	}
 	a, _ := age.GenerateX25519Identity()
 	b, _ := age.GenerateX25519Identity()
 	if rs, err := ParseRecipients(a.Recipient().String() + ", " + b.Recipient().String()); err != nil || len(rs) != 2 {

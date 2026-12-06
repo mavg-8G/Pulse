@@ -76,5 +76,8 @@ func TestRespaldoExterno(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%v: %v (esperaba %q)", tc.env, err, tc.want)
 		}
+		if err != nil && strings.Contains(err.Error(), "AGE-SECRET-KEY-1XXXX") {
+			t.Error("el error de configuración reveló una clave privada")
+		}
 	}
 }

@@ -23,7 +23,7 @@ Ramas que no son `main`, pull requests y el fuzzing nocturno solo prueban; nunca
 | Componente | Versión | Fuente de configuración |
 |---|---|---|
 | Go | 1.27.4 | `go.mod`; CI la pasa como argumento a Docker |
-| Node LTS | 26.13.0 | `.node-version`; CI la pasa como argumento a Docker |
+| Node LTS | 26.14.0 | `.node-version`; CI la pasa como argumento a Docker |
 | Imágenes de compilación | Alpine 3.24 | `Dockerfile` |
 | Imagen de ejecución | Distroless static Debian 13, nonroot | `Dockerfile` |
 | Trivy | 0.76.1 | `TRIVY_VERSION` y `TRIVY_SHA256` en CI |
@@ -228,8 +228,9 @@ Por qué es zero trust:
 
 ### Configurar
 
-1. **En tu PC** (no en el VPS): `age-keygen -o pulse-backup.key`. Guarda ese archivo junto a la KEK, fuera del
-   servidor y en dos lugares (p. ej. gestor de contraseñas y una memoria USB). Copia la línea `public key: age1…`.
+1. **En tu PC** (no en el VPS), ejecuta `age-keygen -pq=false -o pulse-backup.key` con age 1.4 o posterior para
+   generar una clave X25519 compatible con Pulse. Guarda ese archivo junto a la KEK, fuera del servidor y en dos
+   lugares (p. ej. gestor de contraseñas y una memoria USB). Copia la línea `public key: age1…`.
    Puedes poner varias claves públicas separadas por comas (p. ej. la tuya y la de una persona de confianza).
 2. Crea el destino:
    - **S3 compatible**: un bucket privado y una clave de acceso que **solo pueda escribir** en `pulse/`.
