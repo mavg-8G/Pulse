@@ -1108,10 +1108,7 @@ details.more summary {
    El logo late una vez al cargar y otra cuando pasas el cursor por encima. */
 .pulse-mark { position: relative; display: block; flex: none; width: 32px; height: 32px; transform-origin: center; animation: logo-beat 1.4s var(--ease-in-out) 0.2s 1 both; }
 .pulse-mark > img, .pulse-mark > svg { display: block; width: 100%; height: 100%; }
-.pulse-mark-signal { position: absolute; inset: 0; pointer-events: none; }
-.pulse-mark-signal path { stroke: #c5ffe3; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 32 100; opacity: 0; animation: mark-signal 1.05s var(--ease-out) 0.2s 1 both; }
 .brand:hover .pulse-mark, .mobile-brand:hover .pulse-mark, .landing-brand:hover .pulse-mark { animation-name: logo-beat-again; }
-.brand:hover .pulse-mark-signal path, .mobile-brand:hover .pulse-mark-signal path, .landing-brand:hover .pulse-mark-signal path { animation-name: mark-signal-again; }
 .wave-line { stroke-dasharray: 100; animation: trace-reveal 1.6s var(--ease-out) 0.3s both; }
 .live-dot { animation: soft-beat var(--beat) var(--ease-in-out) infinite; }
 @keyframes page-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
@@ -1119,8 +1116,6 @@ details.more summary {
 @keyframes soft-beat { 0%, 35%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); } 15% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 4%, transparent); } }
 @keyframes logo-beat { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.07); } 30% { transform: scale(1); } 44% { transform: scale(1.035); } 60% { transform: scale(1); } }
 @keyframes logo-beat-again { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.07); } 30% { transform: scale(1); } 44% { transform: scale(1.035); } 60% { transform: scale(1); } }
-@keyframes mark-signal { 0% { stroke-dashoffset: 32; opacity: 0; } 18%, 70% { opacity: 1; } 100% { stroke-dashoffset: -100; opacity: 0; } }
-@keyframes mark-signal-again { 0% { stroke-dashoffset: 32; opacity: 0; } 18%, 70% { opacity: 1; } 100% { stroke-dashoffset: -100; opacity: 0; } }
 @keyframes skeleton-breathe { 50% { opacity: 0.6; } }
 :root[data-motion='paused'] *, :root[data-motion='paused'] *::before, :root[data-motion='paused'] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {

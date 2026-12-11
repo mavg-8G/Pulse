@@ -58,8 +58,5 @@ export const IconBell = () => (
 export const PulseMark = () => (
   <span className="pulse-mark" aria-hidden="true">
     <img src="/icons/icon-64.png" width="32" height="32" alt="" />
-    <svg className="pulse-mark-signal" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-      <path d="M30 55h14l4.5 7 6.5-11 3 4h3" pathLength="100" />
-    </svg>
   </span>
 )
