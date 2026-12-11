@@ -2,11 +2,11 @@
 # Pulse: imagen final ≈ 12 MB (binario estático + distroless, sin shell).
 
 # CI pasa estos valores desde .node-version y go.mod. Los defaults permiten construir localmente.
-ARG NODE_VERSION=26.14.0
-ARG GO_VERSION=1.27.4
+ARG NODE_VERSION=26.15.0
+ARG GO_VERSION=1.27.5
 
 # 1) Frontend (React + Vite) → internal/webui/dist
-FROM node:${NODE_VERSION}-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS web
+FROM node:${NODE_VERSION}-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS web
 ARG NODE_VERSION
 RUN test "$(node --version)" = "v${NODE_VERSION}"
 WORKDIR /src/web
@@ -16,7 +16,7 @@ COPY web/ ./
 RUN npm run build
 
 # 2) Backend Go. SQLite (mattn/go-sqlite3) necesita CGO: se enlaza estático con musl.
-FROM golang:${GO_VERSION}-alpine3.24@sha256:0a5f7fe796599ff487605987432e7619ae45beeb2fba4c2ce0b907879932aebf AS api
+FROM golang:${GO_VERSION}-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS api
 ARG GO_VERSION
 RUN test "$(go env GOVERSION)" = "go${GO_VERSION}"
 RUN apk add --no-cache build-base

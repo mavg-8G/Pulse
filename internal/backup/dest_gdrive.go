@@ -101,8 +101,7 @@ func postForm(ctx context.Context, c *http.Client, u string, form url.Values, ou
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	json.Unmarshal(body, out)
 	if resp.StatusCode/100 != 2 {
-		resp.Body = io.NopCloser(bytes.NewReader(body))
-		return statusError(resp)
+		return statusError(resp.StatusCode)
 	}
 	return nil
 }
@@ -141,8 +140,7 @@ func (g *GDrive) send(req *http.Request, out any) (*http.Response, error) {
 			g.access = "" // el siguiente intento renueva el token
 			return resp, fmt.Errorf("Google Drive respondió 401")
 		}
-		resp.Body = io.NopCloser(bytes.NewReader(body))
-		err := statusError(resp)
+		err := statusError(resp.StatusCode)
 		if resp.StatusCode == 403 && (bytes.Contains(body, []byte("ateLimitExceeded")) || bytes.Contains(body, []byte("userRateLimit"))) {
 			err = errors.Unwrap(err)
 		}

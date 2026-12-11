@@ -22,6 +22,23 @@ import (
 
 func sumOf(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
 
+func TestWebDAVErrorOmiteCuerpoDelDestino(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "detalle sensible del proveedor", http.StatusForbidden)
+	}))
+	defer server.Close()
+	endpoint, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := &WebDAV{URL: endpoint, Client: server.Client()}
+	err = dest.Put(context.Background(), "pulse.db.age", strings.NewReader("abc"), 3, "")
+	var permanent *PermanentError
+	if !errors.As(err, &permanent) || err.Error() != "el destino respondió HTTP 403" {
+		t.Fatalf("se esperaba un error permanente con solo el estado HTTP: %v", err)
+	}
+}
+
 func TestLocalGuardaYRota(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "backup", "pulse")
 	l := &Local{Dir: dir, Keep: 2}

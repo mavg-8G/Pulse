@@ -30,15 +30,11 @@ type PermanentError struct{ Err error }
 func (e *PermanentError) Error() string { return e.Err.Error() }
 func (e *PermanentError) Unwrap() error { return e.Err }
 
-// statusError traduce una respuesta HTTP fallida: 4xx (salvo 408 y 429) no se reintenta.
-func statusError(resp *http.Response) error {
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-	msg := strings.Join(strings.Fields(string(body)), " ")
-	if len(msg) > 200 {
-		msg = msg[:200]
-	}
-	err := fmt.Errorf("el destino respondió %d %s", resp.StatusCode, msg)
-	if resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != 408 && resp.StatusCode != 429 {
+// statusError conserva el estado HTTP. El cuerpo puede contener datos sensibles
+// que acabarían en el historial de respaldos y en los registros.
+func statusError(status int) error {
+	err := fmt.Errorf("el destino respondió HTTP %d", status)
+	if status >= 400 && status < 500 && status != http.StatusRequestTimeout && status != http.StatusTooManyRequests {
 		return &PermanentError{err}
 	}
 	return err
@@ -51,7 +47,8 @@ func put(ctx context.Context, c *http.Client, req *http.Request) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
-		return statusError(resp)
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 512))
+		return statusError(resp.StatusCode)
 	}
 	io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 	return nil
