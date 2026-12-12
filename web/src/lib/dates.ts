@@ -1,4 +1,10 @@
-// Fechas siempre mostradas en la zona horaria del usuario (no la del navegador).
+export function deviceTimezone(fallback: string): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || fallback
+}
+
+export function timezoneCity(tz: string): string {
+  return (tz.split('/').at(-1) ?? tz).replaceAll('_', ' ')
+}
 
 export function monthOf(d: Date, tz: string): string {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit' }).formatToParts(d)
@@ -37,7 +43,7 @@ export function dateTimeLabel(iso: string, tz: string): string {
   return new Intl.DateTimeFormat('es-EC', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
 }
 
-/** ISO UTC → "AAAA-MM-DDTHH:MM" en la zona del usuario (para <input type="datetime-local">). */
+/** ISO UTC → "AAAA-MM-DDTHH:MM" en la zona indicada. */
 export function toLocalInput(iso: string, tz: string): string {
   const p = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -49,4 +55,18 @@ export function toLocalInput(iso: string, tz: string): string {
 
 export function nowLocalInput(tz: string): string {
   return toLocalInput(new Date().toISOString(), tz)
+}
+
+/** Un cambio de horario puede dejar una hora sin equivalente o hacer que ocurra dos veces. */
+export function localDateTimeISO(local: string, tz: string): string | undefined {
+  const wallTime = Date.parse(`${local}:00Z`)
+  if (!Number.isFinite(wallTime)) return undefined
+  const day = 86_400_000
+  for (const sample of [wallTime - day, wallTime + day]) {
+    const sampleLocal = toLocalInput(new Date(sample).toISOString(), tz)
+    const offset = Date.parse(`${sampleLocal}:00Z`) - sample
+    const iso = new Date(wallTime - offset).toISOString()
+    // Si la hora se repite, se elige la primera ocurrencia.
+    if (toLocalInput(iso, tz) === local) return iso
+  }
 }

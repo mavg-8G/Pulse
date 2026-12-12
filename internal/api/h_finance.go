@@ -344,15 +344,16 @@ func (s *Server) deleteCategory(w http.ResponseWriter, r *http.Request) error {
 // ---------------- Movimientos ----------------
 
 type txInput struct {
-	AccountID   *string `json:"account_id"`
-	CategoryID  *string `json:"category_id"`
-	AmountCents *int64  `json:"amount_cents"`
-	OccurredAt  *string `json:"occurred_at"`
-	Kind        *string `json:"kind"`
-	Merchant    *string `json:"merchant"`
-	Description *string `json:"description"`
-	Notes       *string `json:"notes"`
-	Status      *string `json:"status"`
+	AccountID        *string `json:"account_id"`
+	CategoryID       *string `json:"category_id"`
+	AmountCents      *int64  `json:"amount_cents"`
+	OccurredAt       *string `json:"occurred_at"`
+	OccurredTimezone *string `json:"occurred_timezone"`
+	Kind             *string `json:"kind"`
+	Merchant         *string `json:"merchant"`
+	Description      *string `json:"description"`
+	Notes            *string `json:"notes"`
+	Status           *string `json:"status"`
 	// ID opcional al crear: lo genera el cliente para que reenviar un gasto hecho sin conexión no lo duplique.
 	ID *string `json:"id"`
 	// LearnRule: "usar siempre esta categoría para este comercio" (solo al editar).
@@ -405,8 +406,18 @@ func (s *Server) applyTx(r *http.Request, id *identity, in *txInput, t *store.Tr
 	if in.AmountCents != nil {
 		t.AmountCents = *in.AmountCents
 	}
+	loc := s.loc(id)
+	if in.OccurredTimezone != nil {
+		if !s.validTZ(*in.OccurredTimezone) || *in.OccurredTimezone == "Local" {
+			return badRequest("Zona horaria inválida.")
+		}
+		loc, _ = time.LoadLocation(*in.OccurredTimezone)
+		t.OccurredTimezone = loc.String()
+	} else if t.OccurredTimezone == "" {
+		t.OccurredTimezone = loc.String()
+	}
 	if in.OccurredAt != nil {
-		when, ok := parseWhen(*in.OccurredAt, s.loc(id))
+		when, ok := parseWhen(*in.OccurredAt, loc)
 		if !ok {
 			return badRequest("Fecha inválida.")
 		}
@@ -617,7 +628,7 @@ var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 // el monto, el tipo, la cuenta y el día sí.
 func reviewOf(before, after *store.Transaction, loc *time.Location) string {
 	if before.AmountCents != after.AmountCents || before.Kind != after.Kind || before.AccountID != after.AccountID ||
-		before.OccurredAt.In(loc).Format("2006-01-02") != after.OccurredAt.In(loc).Format("2006-01-02") {
+		before.LocalOccurredAt(loc).Format(time.DateOnly) != after.LocalOccurredAt(loc).Format(time.DateOnly) {
 		return "fixed"
 	}
 	return "ok"
@@ -631,24 +642,23 @@ func fold(s string) string {
 
 func (s *Server) txFilter(r *http.Request, id *identity) (store.TxFilter, error) {
 	q := r.URL.Query()
-	loc := s.loc(id)
 	var f store.TxFilter
 	if m := q.Get("month"); m != "" {
-		from, to, err := budget.MonthRange(m, loc)
+		from, to, err := budget.MonthRange(m, time.UTC)
 		if err != nil {
 			return f, badRequest("Mes inválido.")
 		}
 		f.From, f.To = from, to
 	}
 	if v := q.Get("from"); v != "" {
-		t, err := time.ParseInLocation("2006-01-02", v, loc)
+		t, err := time.Parse(time.DateOnly, v)
 		if err != nil {
 			return f, badRequest("Fecha 'desde' inválida.")
 		}
 		f.From = t.UTC()
 	}
 	if v := q.Get("to"); v != "" {
-		t, err := time.ParseInLocation("2006-01-02", v, loc)
+		t, err := time.Parse(time.DateOnly, v)
 		if err != nil {
 			return f, badRequest("Fecha 'hasta' inválida.")
 		}
@@ -685,9 +695,39 @@ func (s *Server) listTransactions(w http.ResponseWriter, r *http.Request) error 
 	if offset < 0 {
 		offset = 0
 	}
+	// Los límites son fechas civiles. Ampliar la búsqueda UTC permite incluir
+	// compras del mismo día local hechas en zonas al otro lado de medianoche.
+	from, to := f.From, f.To
+	if !from.IsZero() {
+		f.From = from.Add(-24 * time.Hour)
+	}
+	if !to.IsZero() {
+		f.To = to.Add(24 * time.Hour)
+	}
 	all, err := s.store.Transactions(r.Context(), id.user.ID, id.seal(), f)
 	if err != nil {
 		return err
+	}
+	if !from.IsZero() || !to.IsZero() {
+		loc := s.loc(id)
+		first, end := from.Format(time.DateOnly), to.Format(time.DateOnly)
+		zones := map[string]*time.Location{"": loc}
+		filtered := all[:0]
+		for _, t := range all {
+			zone, seen := zones[t.OccurredTimezone]
+			if !seen {
+				zone, err = time.LoadLocation(t.OccurredTimezone)
+				if err != nil {
+					zone = loc
+				}
+				zones[t.OccurredTimezone] = zone
+			}
+			day := t.OccurredAt.In(zone).Format(time.DateOnly)
+			if (from.IsZero() || day >= first) && (to.IsZero() || day < end) {
+				filtered = append(filtered, t)
+			}
+		}
+		all = filtered
 	}
 	// La búsqueda de texto se hace aquí: comercio y notas están cifrados en la BD.
 	if term := fold(strings.TrimSpace(q.Get("q"))); term != "" {

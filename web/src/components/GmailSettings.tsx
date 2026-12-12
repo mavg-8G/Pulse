@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { QueryFeedback } from './QueryFeedback'
 import { api, del, errorMessage, get, post } from '../lib/api'
 import { dateTimeLabel } from '../lib/dates'
+import { mailTimezoneHeaders } from '../lib/mailTimezone'
 import { financeKeys } from '../lib/queries'
 import type { GmailStatus, GmailSyncResult } from '../lib/types'
 import { useToast } from './Toast'
@@ -65,7 +66,7 @@ export function GmailSettings({ tz }: { tz: string }) {
   const sync = (retry = false) =>
     run(async () => {
       try {
-        const r = await post<GmailSyncResult>(`/api/gmail/sync${retry ? '?retry_unrecognized=true' : ''}`)
+        const r = await api<GmailSyncResult>('POST', `/api/gmail/sync${retry ? '?retry_unrecognized=true' : ''}`, undefined, mailTimezoneHeaders())
         return retry ? `Reintento terminado. ${syncSummary(r)}` : syncSummary(r)
       } finally {
         financeKeys.forEach((k) => qc.invalidateQueries({ queryKey: k }))

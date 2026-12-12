@@ -90,6 +90,41 @@ func TestVersionFuturaRechazada(t *testing.T) {
 	}
 }
 
+func TestMigracionZonaHorariaConservaHoraAnterior(t *testing.T) {
+	ctx := context.Background()
+	d := open(t)
+	if err := Migrate(ctx, d.DB); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateDown(ctx, d.DB, 18); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, email, password_hash, role, dek_enc, timezone, created_at) VALUES ('u', 'a@b.c', 'x', 'user', x'00', 'America/Guayaquil', 'x')`,
+		`INSERT INTO accounts (id, user_id, name, type, created_at, updated_at) VALUES ('a', 'u', 'A', 'cash', 'x', 'x')`,
+		`INSERT INTO categories (id, user_id, name, created_at, updated_at) VALUES ('c', 'u', 'C', 'x', 'x')`,
+		`INSERT INTO transactions (id, user_id, account_id, category_id, amount_cents, occurred_at, created_at, updated_at)
+		 VALUES ('t', 'u', 'a', 'c', 1768, '2026-10-12T22:00:00Z', 'x', 'x')`,
+	} {
+		if _, err := d.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Migrate(ctx, d.DB); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`UPDATE users SET timezone = 'Europe/Madrid' WHERE id = 'u'`); err != nil {
+		t.Fatal(err)
+	}
+	var when, zone string
+	if err := d.QueryRow(`SELECT occurred_at, occurred_timezone FROM transactions WHERE id = 't'`).Scan(&when, &zone); err != nil {
+		t.Fatal(err)
+	}
+	if when != "2026-10-12T22:00:00Z" || zone != "America/Guayaquil" {
+		t.Fatalf("fecha o zona anterior modificada: %s (%s)", when, zone)
+	}
+}
+
 // La migración 5 reconstruye "transactions": los datos existentes deben sobrevivir.
 func TestMigracion5ConservaDatos(t *testing.T) {
 	ctx := context.Background()

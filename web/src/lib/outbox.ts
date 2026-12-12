@@ -30,7 +30,7 @@ export interface FlushResult {
 
 // Campos que acepta el servidor al crear: una edición que se funde con una creación pendiente no puede llevar otros.
 const CREATE_FIELDS: Record<string, string[]> = {
-  tx: ['account_id', 'category_id', 'amount_cents', 'occurred_at', 'kind', 'merchant', 'description', 'notes'],
+  tx: ['account_id', 'category_id', 'amount_cents', 'occurred_at', 'occurred_timezone', 'kind', 'merchant', 'description', 'notes'],
   rec: ['account_id', 'category_id', 'amount_cents', 'merchant', 'start_date'],
 }
 

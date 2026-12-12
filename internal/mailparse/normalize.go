@@ -83,7 +83,7 @@ var months = map[string]time.Month{
 }
 
 var (
-	reISO     = regexp.MustCompile(`(\d{4})-(\d{2})-(\d{2})\s*(?:T|\s)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?`)
+	reISO     = regexp.MustCompile(`(\d{4})-(\d{2})-(\d{2})\s*(?:T|\s)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?(?:[ \t]*(Z|[+-]\d{2}:?\d{2}))?`)
 	reSpanish = regexp.MustCompile(`(\d{1,2})\s*[/\- ]\s*(?:de\s+)?([A-Za-zÁÉÍÓÚáéíóú]+)\.?\s*[/\- ]\s*(?:de\s+)?(\d{4})(?:[,\s]+(?:a las\s+)?(\d{1,2}):(\d{2}))?`)
 	reDMY     = regexp.MustCompile(`(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?`)
 )
@@ -97,7 +97,7 @@ func mkDate(y int, m time.Month, d, hh, mm int, loc *time.Location) (time.Time, 
 		return time.Time{}, ErrDate
 	}
 	t := time.Date(y, m, d, hh, mm, 0, 0, loc)
-	if t.Day() != d { // 31 de febrero, etc.
+	if t.Day() != d || t.Hour() != hh || t.Minute() != mm { // fecha inválida u hora omitida por el cambio de horario
 		return time.Time{}, ErrDate
 	}
 	return t.UTC(), nil
@@ -105,9 +105,20 @@ func mkDate(y int, m time.Month, d, hh, mm int, loc *time.Location) (time.Time, 
 
 // ParseDate entiende "2026-10-12 18:24", "8/Octubre/2026 16:25", "8 de octubre de 2026"
 // y "08/10/2026 16:25" (día/mes/año). Si el segundo número es mayor que 12,
-// admite mes/día/año ("10/15/2026"). La hora es la local del banco (Ecuador).
+// admite mes/día/año ("10/15/2026"). Una hora sin desfase explícito se interpreta en loc.
 func ParseDate(s string, loc *time.Location) (time.Time, error) {
 	if m := reISO.FindStringSubmatch(s); m != nil {
+		if zone := m[7]; zone != "" {
+			if len(zone) == 5 {
+				zone = zone[:3] + ":" + zone[3:]
+			}
+			iso := fmt.Sprintf("%s-%s-%sT%02d:%s:%02d%s", m[1], m[2], m[3], atoi(m[4]), m[5], atoi(m[6]), zone)
+			t, err := time.Parse(time.RFC3339, iso)
+			if err != nil || t.Year() < 2000 || t.Year() > 2100 {
+				return time.Time{}, ErrDate
+			}
+			return t.UTC(), nil
+		}
 		return mkDate(atoi(m[1]), time.Month(atoi(m[2])), atoi(m[3]), atoi(m[4]), atoi(m[5]), loc)
 	}
 	if m := reSpanish.FindStringSubmatch(s); m != nil {

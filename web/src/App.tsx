@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { StepUpHost } from './components/StepUp'
 import { useAuth } from './lib/auth'
+import { api } from './lib/api'
+import { deviceTimezone } from './lib/dates'
 import { useMe } from './lib/queries'
 import { applyTheme } from './lib/theme'
 import { EnrollPage, LoginPage, RegisterPage, VerifyPage } from './pages/AuthPages'
@@ -19,9 +21,34 @@ const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m
 
 function Authenticated() {
   const { data: me } = useMe()
+  const userId = me?.id
   useEffect(() => {
     if (me) applyTheme(me.theme)
   }, [me?.theme])
+  useEffect(() => {
+    if (!userId) return
+    const lifetime = new AbortController()
+    let sent = ''
+    const syncMailZone = () => {
+      if (document.visibilityState !== 'visible' || navigator.onLine === false) return
+      const zone = deviceTimezone('')
+      if (!zone || zone === sent) return
+      sent = zone
+      api('PATCH', '/api/me', { mail_timezone: zone }, undefined, lifetime.signal).catch(() => {
+        if (sent === zone) sent = ''
+      })
+    }
+    syncMailZone()
+    document.addEventListener('visibilitychange', syncMailZone)
+    window.addEventListener('focus', syncMailZone)
+    window.addEventListener('online', syncMailZone)
+    return () => {
+      lifetime.abort()
+      document.removeEventListener('visibilitychange', syncMailZone)
+      window.removeEventListener('focus', syncMailZone)
+      window.removeEventListener('online', syncMailZone)
+    }
+  }, [userId])
   return (
     <AppShell>
       <StepUpHost />

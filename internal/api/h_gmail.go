@@ -158,6 +158,9 @@ func (s *Server) gmailCallback(w http.ResponseWriter, r *http.Request) error {
 	if in.Code == "" || len(in.Code) > 512 {
 		return badRequest("Falta el código de Google.")
 	}
+	if _, err := s.rememberMailTimezone(r, id.user); err != nil {
+		return err
+	}
 	email, err := g.Connect(r.Context(), id.user, id.seal(), in.Code, verifier)
 	if err != nil {
 		var ae *gmail.APIError
@@ -184,13 +187,11 @@ func (s *Server) gmailSync(w http.ResponseWriter, r *http.Request) error {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
-	var res *gmail.Result
-	var err error
-	if r.URL.Query().Get("retry_unrecognized") == "true" {
-		res, err = g.RetryUnrecognized(ctx, id.user.ID)
-	} else {
-		res, err = g.SyncUser(ctx, id.user.ID)
+	zone, err := s.rememberMailTimezone(r, id.user)
+	if err != nil {
+		return err
 	}
+	res, err := g.SyncUserInTimezone(ctx, id.user.ID, zone, r.URL.Query().Get("retry_unrecognized") == "true")
 	if err != nil {
 		if gmail.Temporary(err) && !errors.Is(err, context.DeadlineExceeded) {
 			return errf(502, "google", "Gmail no respondió. Pulse lo reintentará solo en unos minutos.")

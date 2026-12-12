@@ -35,6 +35,10 @@ Estado: **fases 0–8 y 10–13 implementadas y fase 9 en curso**. Incluye el re
 
 El perfil de la barra lateral y el avatar de la cabecera abren **Mi cuenta**. Las preferencias generales permanecen en **Ajustes**. En móvil, la barra inferior reúne Inicio, Movimientos, Plan, Reportes y Ajustes; **Nuevo gasto** está en la cabecera.
 
+Al registrar un gasto, Pulse selecciona la zona horaria del dispositivo. Con **Detectar zona con mi ubicación**, puedes pedir al navegador que localice el dispositivo. Pulse convierte las coordenadas en una zona horaria dentro del navegador y guarda solo la zona elegida con ese gasto de tu cuenta. Puedes cambiarla manualmente si registras una compra de otro lugar o si la detección no está disponible. Movimientos muestra y agrupa cada compra por su fecha y hora locales. Los gastos anteriores conservan su zona guardada. Los periodos de presupuestos, reportes y conciliación siguen el calendario del perfil de cada usuario.
+
+Al importar un correo `.eml` o sincronizar Gmail desde la app, Pulse interpreta las horas de compra que no traen un desfase explícito en la zona del navegador. Madrid usa CET o CEST según la fecha de la compra. Cada usuario tiene su propia zona de importación. Para sincronizar en segundo plano, Pulse usa la última zona que recibió del navegador de esa persona y recurre a la zona de su perfil hasta que recibe una. Si el banco informa la hora en otra zona, puedes corregir la compra al revisarla.
+
 ## Apariencia
 
 Todas las vistas comparten una paleta de azul petróleo con acentos suaves en salvia, lavanda y azul grisáceo. Incluye los temas claro y oscuro, la portada, el acceso, las páginas legales y los iconos de la PWA. Cuentas, categorías y presupuestos se presentan en tarjetas; Ajustes y Mi cuenta agrupan sus controles en secciones que se distribuyen en columnas en escritorio y se apilan en móvil.

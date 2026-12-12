@@ -13,6 +13,28 @@ import (
 	"pulse/internal/store"
 )
 
+func (s *Server) validMailTimezone(zone string) bool {
+	return zone != "Local" && s.validTZ(zone)
+}
+
+// rememberMailTimezone devuelve la zona explícita de esta petición y la recuerda
+// para las próximas sincronizaciones en segundo plano.
+func (s *Server) rememberMailTimezone(r *http.Request, u *store.User) (string, error) {
+	zone := r.Header.Get("X-Pulse-Mail-Timezone")
+	if zone == "" {
+		return "", nil
+	}
+	if !s.validMailTimezone(zone) {
+		return "", badRequest("Zona horaria de correo inválida.")
+	}
+	if zone != u.MailTimezone {
+		if err := s.store.UpdatePrefs(r.Context(), u.ID, nil, nil, &zone); err != nil {
+			return "", err
+		}
+	}
+	return zone, nil
+}
+
 // POST /api/import/eml — sube un correo (.eml) y lo convierte en un gasto por revisar.
 // El correo se procesa en memoria y se descarta: no se guarda en ningún lado.
 func (s *Server) importEML(w http.ResponseWriter, r *http.Request) error {
@@ -32,7 +54,15 @@ func (s *Server) importEML(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return badRequest("No se pudo leer el archivo como correo (.eml).")
 	}
-	out, err := s.importer().Import(r.Context(), id.user, e, "email")
+	zone, err := s.rememberMailTimezone(r, id.user)
+	if err != nil {
+		return err
+	}
+	u := *id.user
+	if zone != "" {
+		u.MailTimezone = zone
+	}
+	out, err := s.importer().Import(r.Context(), &u, e, "email")
 	if err != nil {
 		var exchangeErr *importer.ExchangeError
 		if errors.As(err, &exchangeErr) {

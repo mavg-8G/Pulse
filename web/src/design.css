@@ -690,7 +690,8 @@ html { scroll-padding-top: calc(var(--topbar-h) + env(safe-area-inset-top) + 12p
   .mv-main .tx-meta { display: none; }
   .mv-main .tx-col { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.85rem; color: var(--ink-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .mv-main .tx-col i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-  .mv-main .tx-col-time { font-family: var(--font-num); font-size: 0.78rem; }
+  .mv-main .tx-col-time { display: block; font-family: var(--font-num); font-size: 0.78rem; }
+  .mv-main .tx-col-time small { display: block; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-ui); }
   .mv-table-head { display: grid; padding: 0 18px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
   .mv-table-head span:last-child { text-align: right; }
   .mv-main .list { border-radius: 14px; }

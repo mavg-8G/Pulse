@@ -51,13 +51,21 @@ type ExchangeError struct {
 func (e *ExchangeError) Error() string { return e.Err.Error() }
 func (e *ExchangeError) Unwrap() error { return e.Err }
 
+// MailLocation interpreta una fecha de compra que no trae su propia zona.
+func (im *Importer) MailLocation(u *store.User) *time.Location {
+	for _, zone := range []string{u.MailTimezone, u.Timezone, im.DefaultTZ} {
+		if zone != "" && zone != "Local" {
+			if loc, err := time.LoadLocation(zone); err == nil {
+				return loc
+			}
+		}
+	}
+	return time.UTC
+}
+
 // Import procesa un correo para el usuario. source: "email" (subido a mano) o "gmail".
 func (im *Importer) Import(ctx context.Context, u *store.User, e *mailparse.Email, source string) (*Outcome, error) {
-	loc, err := time.LoadLocation(u.Timezone)
-	if err != nil {
-		loc, _ = time.LoadLocation(im.DefaultTZ)
-	}
-	r := mailparse.Analyze(e, loc)
+	r := mailparse.Analyze(e, im.MailLocation(u))
 	if r.Status != mailparse.StatusExpense {
 		return &Outcome{Status: r.Status, Reason: r.Reason, Parser: r.Parser}, nil
 	}
@@ -67,6 +75,7 @@ func (im *Importer) Import(ctx context.Context, u *store.User, e *mailparse.Emai
 // ImportExpense registra un gasto ya extraído (por un parser o por Gemini) como pendiente de revisión.
 func (im *Importer) ImportExpense(ctx context.Context, u *store.User, e *mailparse.Email, x *mailparse.Expense, source string) (*Outcome, error) {
 	out := &Outcome{Status: mailparse.StatusExpense, Parser: x.Parser}
+	loc := im.MailLocation(u)
 	sl, err := im.Keys.Sealer(u.ID, u.DEKEnc)
 	if err != nil {
 		return nil, err
@@ -84,13 +93,6 @@ func (im *Importer) ImportExpense(ctx context.Context, u *store.User, e *mailpar
 	if x.Currency != target {
 		if (x.Currency != "EUR" && x.Currency != "USD") || (target != "EUR" && target != "USD") {
 			return nil, fmt.Errorf("conversión no soportada: %s a %s", x.Currency, target)
-		}
-		loc, err := time.LoadLocation(u.Timezone)
-		if err != nil {
-			loc, err = time.LoadLocation(im.DefaultTZ)
-			if err != nil {
-				loc = time.UTC
-			}
 		}
 		quote, err := im.exchangeRate(ctx, u.ID, sl, x.OccurredAt.In(loc))
 		if err != nil {
@@ -136,7 +138,7 @@ func (im *Importer) ImportExpense(ctx context.Context, u *store.User, e *mailpar
 	t := &store.Transaction{
 		ForeignFeeCents: x.ForeignFeeCents,
 		ID:              auth.NewID(), AccountID: acc.ID, CategoryID: cat.ID, AmountCents: amount, Currency: target, Notes: strings.TrimSpace(notes),
-		OccurredAt: x.OccurredAt, Kind: x.Kind, Merchant: x.Merchant, Source: source,
+		OccurredAt: x.OccurredAt, OccurredTimezone: loc.String(), Kind: x.Kind, Merchant: x.Merchant, Source: source,
 		Status:      "pending_review", // modo sombra: todo lo importado se revisa al principio
 		MessageHash: im.messageHash(u.ID, e), Parser: x.Parser, Confidence: &conf,
 	}

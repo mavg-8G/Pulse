@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../components/Toast'
-import { errorMessage, post } from '../lib/api'
+import { api, errorMessage } from '../lib/api'
+import { mailTimezoneHeaders } from '../lib/mailTimezone'
 
 /**
  * Google vuelve aquí con ?code=…&state=… tras aceptar el permiso. El canje se hace con
@@ -32,7 +33,7 @@ export function GmailCallback() {
       navigate('/ajustes', { replace: true })
       return
     }
-    post<{ email: string }>('/api/gmail/callback', { code, state })
+    api<{ email: string }>('POST', '/api/gmail/callback', { code, state }, mailTimezoneHeaders())
       .then((r) => {
         qc.invalidateQueries({ queryKey: ['gmail'] })
         qc.invalidateQueries({ queryKey: ['activity'] })

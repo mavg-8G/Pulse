@@ -88,6 +88,35 @@ func TestAislamientoEntreUsuarios(t *testing.T) {
 	}
 }
 
+func TestZonasDePerfilYGastoAisladasPorUsuario(t *testing.T) {
+	e := newEnv(t)
+	a := e.signup("viajero@x.com")
+	b := e.signup("ecuador@x.com")
+	a.must(204, "PATCH", "/api/me", map[string]any{"timezone": "Europe/London"})
+
+	gastoA := a.must(201, "POST", "/api/transactions", map[string]any{
+		"account_id": a.firstID("/api/accounts"), "category_id": a.categoryID("Comida"),
+		"amount_cents": 1000, "occurred_at": "2026-07-12T10:00", "occurred_timezone": "Europe/Madrid",
+	})
+	b.must(404, "PATCH", "/api/transactions/"+gastoA.str("id"), map[string]any{"occurred_timezone": "America/Guayaquil"})
+	a.must(204, "PATCH", "/api/me", map[string]any{"timezone": "Asia/Tokyo"})
+	if me := b.must(200, "GET", "/api/me", nil); me.str("timezone") != "America/Guayaquil" {
+		t.Fatalf("cambió el perfil del otro usuario: %s", me.Raw)
+	}
+
+	gastoB := b.must(201, "POST", "/api/transactions", map[string]any{
+		"account_id": b.firstID("/api/accounts"), "category_id": b.categoryID("Comida"),
+		"amount_cents": 1000, "occurred_at": "2026-07-12T10:00",
+	})
+	if gastoB.str("occurred_timezone") != "America/Guayaquil" || gastoB.str("occurred_at") != "2026-07-12T15:00:00Z" {
+		t.Fatalf("fecha o zona del gasto de B: %s", gastoB.Raw)
+	}
+	old := a.must(200, "GET", "/api/transactions/"+gastoA.str("id"), nil)
+	if old.str("occurred_timezone") != "Europe/Madrid" || old.str("occurred_at") != "2026-07-12T08:00:00Z" {
+		t.Fatalf("cambió la fecha o zona del gasto de A: %s", old.Raw)
+	}
+}
+
 func TestMovimientos(t *testing.T) {
 	e := newEnv(t)
 	c := e.signup("ana@x.com")

@@ -47,6 +47,7 @@ export interface Transaction {
   amount_cents: number
   currency: string
   occurred_at: string
+  occurred_timezone?: string
   kind: 'purchase' | 'refund'
   merchant: string
   description: string

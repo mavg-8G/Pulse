@@ -252,14 +252,15 @@ func (s *Server) reportExport(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="pulse-%s-a-%s.csv"`, months[0], months[len(months)-1]))
 	w.Header().Set("Cache-Control", "no-store")
 	cw := csv.NewWriter(w)
-	cw.Write([]string{"fecha", "comercio", "categoria", "cuenta", "tipo", "monto", "moneda", "estado", "origen", "descripcion", "notas"})
+	cw.Write([]string{"fecha", "comercio", "categoria", "cuenta", "tipo", "monto", "moneda", "estado", "origen", "descripcion", "notas", "zona_horaria"})
 	for _, t := range txs {
 		kind := "compra"
 		if t.Kind == "refund" {
 			kind = "reverso"
 		}
-		cw.Write([]string{t.OccurredAt.In(loc).Format("2006-01-02 15:04"), csvSafe(t.Merchant), csvSafe(catName[t.CategoryID]), csvSafe(accName[t.AccountID]),
-			kind, fmt.Sprintf("%d.%02d", t.AmountCents/100, t.AmountCents%100), t.Currency, t.Status, t.Source, csvSafe(t.Description), csvSafe(t.Notes)})
+		local := t.LocalOccurredAt(loc)
+		cw.Write([]string{local.Format("2006-01-02 15:04"), csvSafe(t.Merchant), csvSafe(catName[t.CategoryID]), csvSafe(accName[t.AccountID]),
+			kind, fmt.Sprintf("%d.%02d", t.AmountCents/100, t.AmountCents%100), t.Currency, t.Status, t.Source, csvSafe(t.Description), csvSafe(t.Notes), local.Location().String()})
 	}
 	cw.Flush()
 	s.audit(r, id.user.ID, "csv_exported", map[string]string{"from": months[0], "to": months[len(months)-1], "filtered": fmt.Sprint(filter != reportFilter{})})
@@ -600,7 +601,7 @@ func (s *Server) runRecurring(ctx context.Context, u *store.User) error {
 		for i := 0; next <= today && i < 12; i++ { // como mucho un año de cobros atrasados
 			d, _ := time.ParseInLocation("2006-01-02", next, loc)
 			t := &store.Transaction{ID: auth.NewID(), AccountID: rec.AccountID, CategoryID: rec.CategoryID, AmountCents: rec.AmountCents,
-				Currency: acc.Currency, OccurredAt: d.Add(12 * time.Hour).UTC(), Kind: "purchase", Merchant: rec.Merchant,
+				Currency: acc.Currency, OccurredAt: time.Date(d.Year(), d.Month(), d.Day(), 12, 0, 0, 0, loc).UTC(), OccurredTimezone: loc.String(), Kind: "purchase", Merchant: rec.Merchant,
 				Description: "Gasto recurrente", Source: "manual", Status: "confirmed",
 				MessageHash: s.keys.Lookup("recurring", []byte(u.ID+"|"+rec.ID+"|"+next))}
 			if err := s.store.CreateTransaction(ctx, u.ID, sl, t); err != nil && !errors.Is(err, store.ErrDuplicate) {

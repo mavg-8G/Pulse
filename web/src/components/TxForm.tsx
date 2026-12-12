@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, errorMessage } from '../lib/api'
 import { getPreference, putPreference } from '../lib/vault'
 import { sendOrQueue } from '../lib/outbox'
-import { nowLocalInput, toLocalInput } from '../lib/dates'
+import { deviceTimezone, localDateTimeISO, toLocalInput } from '../lib/dates'
+import { detectLocationTimezone } from '../lib/locationTimezone'
 import { centsToInput, money, parseAmount } from '../lib/money'
 import { foreignFeeCents } from '../lib/foreignFee'
 import { pickable } from '../lib/accounts'
@@ -16,7 +17,8 @@ import { finePointer } from '../lib/device'
 export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace }: { tx?: Transaction; onDone: () => void; defaultAccountId?: string; onStateChange?: (s: { dirty: boolean; busy: boolean }) => void; onReplace?: (tx: Transaction) => void }) {
   const ask = useConfirm()
   const { data: me } = useMe()
-  const tz = me?.timezone ?? 'America/Guayaquil'
+  const profileZone = me?.timezone ?? 'America/Guayaquil'
+  const deviceZone = deviceTimezone(profileZone)
   const { data: accounts = [] } = useAccounts(!!tx)
   const { data: categories = [] } = useCategories()
   const qc = useQueryClient()
@@ -26,7 +28,17 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
   const [kind, setKind] = useState<'purchase' | 'refund'>(tx?.kind ?? 'purchase')
   const [categoryId, setCategoryId] = useState(tx?.category_id ?? '')
   const [accountId, setAccountId] = useState(tx?.account_id ?? '')
-  const [when, setWhen] = useState(tx ? toLocalInput(tx.occurred_at, tz) : nowLocalInput(tz))
+  const [timezone, setTimezone] = useState(tx?.occurred_timezone || (tx ? profileZone : deviceZone))
+  const [originalTime] = useState(() => ({
+    iso: tx?.occurred_at ?? new Date().toISOString(),
+    timezone,
+  }))
+  const [when, setWhen] = useState(() => toLocalInput(originalTime.iso, originalTime.timezone))
+  const [locating, setLocating] = useState(false)
+  const [locationMessage, setLocationMessage] = useState('')
+  const locationRequest = useRef(0)
+  const dateTouched = useRef(false)
+  const timezones = useMemo(() => [...new Set([timezone, profileZone, deviceZone, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])].sort(), [timezone, profileZone, deviceZone])
   const [merchant, setMerchant] = useState(tx?.merchant ?? '')
   const [notes, setNotes] = useState(tx?.notes ?? '')
   const [learn, setLearn] = useState(false)
@@ -41,8 +53,9 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
   // La misma identidad para un reintento del mismo contenido, incluso si no hay almacén disponible.
   const operation = useRef({ content: '', id: crypto.randomUUID(), entity: crypto.randomUUID() })
   const deletion = useRef(crypto.randomUUID())
-  const initial = useRef(JSON.stringify({ amount, kind, categoryId, accountId, when, merchant, notes, learn, repeat }))
-  const dirty = initial.current !== JSON.stringify({ amount, kind, categoryId, accountId, when, merchant, notes, learn, repeat })
+  const initial = useRef(JSON.stringify({ amount, kind, categoryId, accountId, when, timezone, merchant, notes, learn, repeat }))
+  const dirty = initial.current !== JSON.stringify({ amount, kind, categoryId, accountId, when, timezone, merchant, notes, learn, repeat })
+  useEffect(() => () => { locationRequest.current++ }, [])
   useLayoutEffect(() => {
     onStateChange?.({ dirty, busy })
     if (!dirty && !busy) return
@@ -71,6 +84,33 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
   const pending = tx?.status === 'pending_review'
   const confirmRef = useRef(false)
 
+  function chooseTimezone(zone: string) {
+    locationRequest.current++
+    setLocating(false)
+    setLocationMessage('')
+    setTimezone(zone)
+  }
+
+  async function useLocation() {
+    const request = ++locationRequest.current
+    setLocating(true)
+    setLocationMessage('')
+    try {
+      const zone = await detectLocationTimezone()
+      if (request !== locationRequest.current || lock.current) return
+      setTimezone(zone)
+      if (!dateTouched.current) setWhen(toLocalInput(new Date().toISOString(), zone))
+      setLocationMessage(`Zona detectada: ${zone.replaceAll('_', ' ')}.`)
+    } catch (error) {
+      if (request === locationRequest.current && !lock.current) {
+        const message = error instanceof Error ? error.message : 'No se pudo detectar la zona horaria.'
+        setLocationMessage(`${message} Puedes elegir la zona manualmente.`)
+      }
+    } finally {
+      if (request === locationRequest.current) setLocating(false)
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (lock.current) return
@@ -84,9 +124,12 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
     if (!categoryId) return invalid('category', 'Elige una categoría.')
     if (!effectiveAccount) return invalid('account', 'Primero crea una cuenta en Ajustes → Cuentas.')
     if (!when || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when)) return invalid('when', 'Elige una fecha y hora válidas.')
+    const sameTime = timezone === originalTime.timezone && when === toLocalInput(originalTime.iso, timezone)
+    const occurredAt = sameTime ? originalTime.iso : localDateTimeISO(when, timezone)
+    if (!repeat && !occurredAt) return invalid('when', 'Esa hora no existe en la zona elegida. Elige otra hora.')
     lock.current = true
     setBusy(true)
-    const body = { amount_cents: cents, kind, category_id: categoryId, account_id: effectiveAccount, occurred_at: when, merchant, notes }
+    const body = { amount_cents: cents, kind, category_id: categoryId, account_id: effectiveAccount, occurred_at: occurredAt, occurred_timezone: timezone, merchant, notes }
     const label = `${merchant.trim() || categoryName || 'Gasto'} ${money(cents, currency)}`
     const content = JSON.stringify({ body, repeat, learn, confirm: confirmRef.current })
     if (content !== operation.current.content) operation.current = { content, id: crypto.randomUUID(), entity: crypto.randomUUID() }
@@ -195,10 +238,22 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
         </label>
         <label className="field">
           <span id="tx-when-label">Fecha y hora</span>
-          <input className="input" data-field="when" aria-labelledby="tx-when-label" aria-invalid={fieldError === 'when'} aria-describedby={fieldError === 'when' ? 'tx-when-error' : undefined} type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} />
+          <input className="input" data-field="when" aria-labelledby="tx-when-label" aria-invalid={fieldError === 'when'} aria-describedby={fieldError === 'when' ? 'tx-when-error' : undefined} type="datetime-local" required value={when} onChange={(e) => { dateTouched.current = true; setWhen(e.target.value) }} />
           {fieldError === 'when' && <span id="tx-when-error" className="error" role="alert">{error}</span>}
         </label>
       </div>
+      {!repeat && <label className="field">
+        <span id="tx-timezone-label">Zona horaria del gasto</span>
+        <select className="select" aria-labelledby="tx-timezone-label" value={timezone} onChange={(e) => chooseTimezone(e.target.value)}>
+          {timezones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll('_', ' ')}</option>)}
+        </select>
+      </label>}
+      {!tx && !repeat && <div>
+        <button type="button" className="btn btn-sm" disabled={busy || locating} onClick={useLocation}>
+          {locating ? 'Detectando zona horaria…' : 'Detectar zona con mi ubicación'}
+        </button>
+        <div className={locationMessage ? 'hint' : undefined} role="status">{locationMessage}</div>
+      </div>}
       <label className="field">
         <span>Comercio</span>
         <input className="input" name="merchant" autoComplete="off" maxLength={120} placeholder="Ej. Supermaxi…" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
@@ -209,7 +264,7 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
       </details>
       {!tx && kind === 'purchase' && (
         <label className="check">
-          <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
+          <input type="checkbox" checked={repeat} onChange={(e) => { if (e.target.checked) chooseTimezone(timezone); setRepeat(e.target.checked) }} />
           <span>Repetir cada mes este día (gasto fijo)</span>
         </label>
       )}

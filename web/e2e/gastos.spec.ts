@@ -1,4 +1,68 @@
-import { apiGet, apiPost, expect, register, test } from './helpers'
+import { apiGet, apiPost, BASE_URL, expect, register, test } from './helpers'
+
+test.describe('compras en distintas zonas horarias', () => {
+  test.use({
+    timezoneId: 'Europe/Paris',
+    geolocation: { latitude: 40.4168, longitude: -3.7038, accuracy: 10 },
+    permissions: ['geolocation'],
+  })
+
+  test('detecta Madrid, conserva los gastos de Guayaquil y permite elegir sin ubicación', async ({ page }) => {
+    await register(page)
+    const prefs = await page.request.patch('/api/me', { data: { timezone: 'America/Guayaquil' }, headers: { Origin: BASE_URL } })
+    expect(prefs.status()).toBe(204)
+    const account = await apiPost(page, '/api/accounts', { name: 'Tarjeta de viaje', type: 'credit_card' })
+    const categories = await apiGet(page, '/api/categories')
+    const category = categories.find((c: { name: string }) => c.name === 'Comida')
+    const old = await apiPost(page, '/api/transactions', {
+      account_id: account.id, category_id: category.id, amount_cents: 500,
+      occurred_at: '2026-10-31T17:00', merchant: 'Compra en Guayaquil',
+    })
+    await page.goto('/movimientos?month=2026-11')
+    await page.getByRole('button', { name: 'Nuevo gasto' }).first().click()
+    const sheet = page.getByRole('dialog', { name: 'Nuevo gasto' })
+    await expect(sheet.getByLabel('Zona horaria del gasto')).toHaveValue('Europe/Paris')
+    await sheet.getByLabel('Fecha y hora').fill('2026-11-01T00:30')
+    await sheet.getByRole('button', { name: 'Detectar zona con mi ubicación' }).click()
+    await expect(sheet.getByLabel('Zona horaria del gasto')).toHaveValue('Europe/Madrid')
+    await expect(sheet.getByLabel('Fecha y hora')).toHaveValue('2026-11-01T00:30')
+    await sheet.getByLabel('Monto').fill('8')
+    await sheet.getByRole('button', { name: /Comida/ }).click()
+    await sheet.getByLabel('Cuenta').selectOption(account.id)
+    await sheet.getByLabel('Comercio').fill('Compra en Madrid')
+    const saved = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/transactions' && request.method() === 'POST')
+    await sheet.getByRole('button', { name: 'Guardar gasto' }).click()
+    expect((await saved).postDataJSON()).toEqual({
+      id: expect.any(String), account_id: account.id, category_id: category.id, amount_cents: 800, kind: 'purchase',
+      occurred_at: '2026-10-31T23:30:00.000Z', occurred_timezone: 'Europe/Madrid', merchant: 'Compra en Madrid', notes: '',
+    })
+    await expect(page.getByText('Compra en Madrid', { exact: true })).toBeVisible()
+    const november = await apiGet(page, '/api/transactions?month=2026-11')
+    expect(november.items).toMatchObject([{ occurred_at: '2026-10-31T23:30:00Z', occurred_timezone: 'Europe/Madrid' }])
+
+    await page.goto('/movimientos?month=2026-10')
+    await page.getByText('Compra en Guayaquil', { exact: true }).click()
+    const edit = page.getByRole('dialog', { name: 'Editar gasto' })
+    await expect(edit.getByLabel('Fecha y hora')).toHaveValue('2026-10-31T17:00')
+    await expect(edit.getByLabel('Zona horaria del gasto')).toHaveValue('America/Guayaquil')
+    await edit.getByLabel('Monto').fill('6')
+    await edit.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(edit).toBeHidden()
+    const updated = await apiGet(page, `/api/transactions/${old.id}`)
+    expect(updated).toMatchObject({ amount_cents: 600, occurred_at: old.occurred_at, occurred_timezone: 'America/Guayaquil' })
+    await page.evaluate(() => {
+      navigator.geolocation.getCurrentPosition = (_resolve, reject) => {
+        reject?.({ code: 1 } as GeolocationPositionError)
+      }
+    })
+    await page.getByRole('button', { name: 'Nuevo gasto' }).first().click()
+    const timezone = sheet.getByLabel('Zona horaria del gasto')
+    await timezone.selectOption('America/Guayaquil')
+    await sheet.getByRole('button', { name: 'Detectar zona con mi ubicación' }).click()
+    await expect(sheet.getByText('El navegador no dio acceso a tu ubicación. Puedes elegir la zona manualmente.')).toBeVisible()
+    await expect(timezone).toHaveValue('America/Guayaquil')
+  })
+})
 
 test('registrar, editar, buscar y borrar un gasto', async ({ page, isMobile }) => {
   await register(page)

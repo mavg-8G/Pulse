@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayKey, monthLabel, monthOf, shiftMonth, toLocalInput } from './dates'
+import { dayKey, localDateTimeISO, monthLabel, monthOf, shiftMonth, toLocalInput } from './dates'
 
 const gye = 'America/Guayaquil'
 
@@ -16,5 +16,12 @@ describe('fechas en la zona del usuario', () => {
   })
   it('nombre del mes en español', () => {
     expect(monthLabel('2026-10').toLowerCase()).toContain('octubre')
+  })
+  it('convierte la hora según el lugar y la fecha de la compra', () => {
+    expect(localDateTimeISO('2026-12-10T17:00', gye)).toBe('2026-12-10T22:00:00.000Z')
+    expect(localDateTimeISO('2026-12-12T10:00', 'Europe/Madrid')).toBe('2026-12-12T09:00:00.000Z')
+    expect(localDateTimeISO('2026-07-12T10:00', 'Europe/Madrid')).toBe('2026-07-12T08:00:00.000Z')
+    expect(localDateTimeISO('2026-03-29T02:30', 'Europe/Madrid')).toBeUndefined()
+    expect(localDateTimeISO('2026-10-25T02:30', 'Europe/Madrid')).toBe('2026-10-25T00:30:00.000Z')
   })
 })

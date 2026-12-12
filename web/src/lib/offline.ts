@@ -90,7 +90,8 @@ function applyTxBody(t: Transaction, body: Record<string, unknown> | undefined, 
   for (const k of ['account_id', 'category_id', 'amount_cents', 'kind', 'merchant', 'notes', 'description', 'status'] as const) {
     if (body[k] !== undefined) (out as Record<string, unknown>)[k] = body[k]
   }
-  if (typeof body.occurred_at === 'string') out.occurred_at = body.occurred_at.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(body.occurred_at) ? body.occurred_at : localInputToISO(body.occurred_at, tz)
+  if (typeof body.occurred_timezone === 'string') out.occurred_timezone = body.occurred_timezone
+  if (typeof body.occurred_at === 'string') out.occurred_at = body.occurred_at.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(body.occurred_at) ? new Date(body.occurred_at).toISOString() : localInputToISO(body.occurred_at, out.occurred_timezone || tz)
   return out
 }
 
@@ -105,6 +106,7 @@ export function overlayTransactions(page: TxPage, ops: Op[], f: { month?: string
   let sum = page.sum_cents
   const sums = { ...(page.sums_by_currency ?? { USD: page.sum_cents }) }
   const counts = { ...(page.counts_by_currency ?? { USD: page.total }) }
+  const inMonth = (t: Transaction) => !f.month || monthOf(new Date(t.occurred_at), t.occurred_timezone || tz) === f.month
   const adjust = (t: Transaction, factor: number) => {
     sums[t.currency] = (sums[t.currency] ?? 0) + factor * signed(t)
     counts[t.currency] = (counts[t.currency] ?? 0) + factor
@@ -123,14 +125,28 @@ export function overlayTransactions(page: TxPage, ops: Op[], f: { month?: string
       if (i >= 0) {
         const next = applyTxBody(items[i], op.kind === 'tx.update' ? op.body : undefined, tz)
         adjust(items[i], -1)
+        if (inMonth(next)) {
+          adjust(next, 1)
+          items[i] = next
+        } else {
+          items.splice(i, 1)
+          total--
+        }
+      } else if (op.kind === 'tx.update' && op.base && !f.q) {
+        const base = op.base as unknown as Transaction
+        if (inMonth(base)) continue
+        const next = applyTxBody(base, op.body, tz)
+        if (!inMonth(next) || (f.account_id && next.account_id !== f.account_id) ||
+            (f.category_id && next.category_id !== f.category_id) || (f.status && next.status !== f.status)) continue
+        items.push(next)
         adjust(next, 1)
-        items[i] = next
+        total++
       }
     } else if (op.kind === 'tx.create' && i < 0 && !f.q && !f.status) {
       const t = applyTxBody({ id: op.entity, account_id: '', category_id: '', amount_cents: 0, currency: 'USD', occurred_at: new Date(op.at).toISOString(), kind: 'purchase',
         merchant: '', description: '', notes: '', source: 'manual', status: 'confirmed', version: 0 }, op.body, tz)
       t.currency = accounts.find((a) => a.id === t.account_id)?.currency ?? 'USD'
-      if (f.month && monthOf(new Date(t.occurred_at), tz) !== f.month) continue
+      if (!inMonth(t)) continue
       if (f.account_id && t.account_id !== f.account_id) continue
       if (f.category_id && t.category_id !== f.category_id) continue
       items.push(t)

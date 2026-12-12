@@ -158,16 +158,18 @@ func (s *Syncer) log() *slog.Logger {
 
 // SyncUser trae los correos bancarios nuevos de un usuario y los importa.
 func (s *Syncer) SyncUser(ctx context.Context, uid string) (*Result, error) {
-	return s.syncUser(ctx, uid, false)
+	return s.SyncUserInTimezone(ctx, uid, "", false)
 }
 
 // RetryUnrecognized also revisits failed messages within the 90-day search
 // window. Successfully handled messages retain their deduplication fingerprints.
 func (s *Syncer) RetryUnrecognized(ctx context.Context, uid string) (*Result, error) {
-	return s.syncUser(ctx, uid, true)
+	return s.SyncUserInTimezone(ctx, uid, "", true)
 }
 
-func (s *Syncer) syncUser(ctx context.Context, uid string, retry bool) (*Result, error) {
+// SyncUserInTimezone conserva la zona de la petición para todo el lote, incluso
+// si otro dispositivo actualiza la preferencia mientras se espera el turno.
+func (s *Syncer) SyncUserInTimezone(ctx context.Context, uid, zone string, retry bool) (*Result, error) {
 	defer s.lock(uid)()
 	conn, err := s.Store.Gmail(ctx, uid)
 	if errors.Is(err, store.ErrNotFound) {
@@ -185,6 +187,9 @@ func (s *Syncer) syncUser(ctx context.Context, uid string, retry bool) (*Result,
 	}
 	if u.DisabledAt != nil {
 		return nil, ErrNotConnected
+	}
+	if zone != "" {
+		u.MailTimezone = zone
 	}
 	sl, err := s.Keys.Sealer(u.ID, u.DEKEnc)
 	if err != nil {
@@ -456,11 +461,7 @@ func (s *Syncer) templateAlert(ctx context.Context, u *store.User, parser, subje
 }
 
 func (s *Syncer) tryGemini(ctx context.Context, u *store.User, e *mailparse.Email, prev *importer.Outcome) (*importer.Outcome, error) {
-	loc, err := time.LoadLocation(u.Timezone)
-	if err != nil {
-		loc = time.UTC
-	}
-	x, why, err := s.Gemini.Extract(ctx, e, loc)
+	x, why, err := s.Gemini.Extract(ctx, e, s.Importer.MailLocation(u))
 	if err != nil {
 		// Gemini caído no detiene la sincronización: el correo queda como no reconocido.
 		s.log().Warn("gmail: gemini no disponible", "err", err.Error())

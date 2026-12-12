@@ -85,6 +85,47 @@ func TestMismoCorreoEnDosCuentas(t *testing.T) {
 	}
 }
 
+func TestImportarCorreoConZonaDelNavegador(t *testing.T) {
+	e := newEnv(t)
+	c := e.signup("viaje@example.com")
+	raw := eml(t, "pichincha-consumo")
+	var summerID string
+	for _, tc := range []struct {
+		name, date, zone, wantZone, wantTime string
+	}{
+		{"verano", "2026-07-12 10:00", "Europe/Madrid", "Europe/Madrid", "2026-07-12T08:00:00Z"},
+		{"invierno", "2026-01-12 10:00", "", "Europe/Madrid", "2026-01-12T09:00:00Z"},
+		{"ecuador", "2026-07-12 10:00", "America/Guayaquil", "America/Guayaquil", "2026-07-12T15:00:00Z"},
+		{"desfase explícito", "2026-07-12T10:00:00-05:00", "Europe/Madrid", "Europe/Madrid", "2026-07-12T15:00:00Z"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := strings.Replace(raw, "2026-10-12 18:24", tc.date, 1)
+			msg = strings.Replace(msg, "pichincha-consumo@", "prueba-"+strings.ReplaceAll(tc.wantTime, ":", "")+tc.zone+"@", 1)
+			r := c.do("POST", "/api/import/eml", msg, withContentType("message/rfc822"), withHeader("X-Pulse-Mail-Timezone", tc.zone))
+			if r.Code != 200 || r.str("status") != "created" {
+				t.Fatalf("importación: %d %s", r.Code, r.Raw)
+			}
+			tx := r.Body["transaction"].(map[string]any)
+			if tx["occurred_at"] != tc.wantTime || tx["occurred_timezone"] != tc.wantZone {
+				t.Fatalf("fecha o zona inesperada: %v", tx)
+			}
+			if tc.name == "verano" {
+				summerID = tx["id"].(string)
+			}
+		})
+	}
+	c.must(400, "PATCH", "/api/me", map[string]any{"mail_timezone": "Local"})
+	c.must(204, "PATCH", "/api/me", map[string]any{"mail_timezone": "America/Guayaquil"})
+	me := c.must(200, "GET", "/api/me", nil)
+	if me.str("timezone") != "America/Guayaquil" || me.str("mail_timezone") != "America/Guayaquil" {
+		t.Fatalf("preferencias inesperadas: %s", me.Raw)
+	}
+	old := c.must(200, "GET", "/api/transactions/"+summerID, nil)
+	if old.str("occurred_at") != "2026-07-12T08:00:00Z" || old.str("occurred_timezone") != "Europe/Madrid" {
+		t.Fatalf("cambió el gasto anterior: %s", old.Raw)
+	}
+}
+
 func TestReglasDeCategoria(t *testing.T) {
 	e := newEnv(t)
 	c := e.signup("ana@x.com")

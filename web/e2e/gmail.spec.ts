@@ -53,6 +53,8 @@ test('conectar Gmail con step-up, sincronizar un consumo y desconectar', async (
   await section.getByRole('button', { name: 'Sincronizar ahora' }).click()
   const syncResponse = await synced
   expect(syncResponse.ok()).toBeTruthy()
+  const browserZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+  expect(await syncResponse.request().headerValue('x-pulse-mail-timezone')).toBe(browserZone)
   expect((await syncResponse.json()).created).toBe(1)
   await (await refreshedStatus).finished()
   await expect(page.getByText('1 gasto nuevo. Revísalos en Movimientos. 1 correo sigue sin reconocer; consulta los pendientes abajo.')).toBeVisible()
@@ -72,6 +74,7 @@ test('conectar Gmail con step-up, sincronizar un consumo y desconectar', async (
   const pending = await apiGet(page, '/api/transactions?status=pending_review&month=2026-10')
   expect(pending.total).toBe(1)
   expect(pending.items[0].source).toBe('gmail')
+  expect(pending.items[0].occurred_timezone).toBe(browserZone)
   expect(pending.items[0].amount_cents).toBe(197)
   await page.goto('/movimientos?month=2026-10')
   await expect(page.getByText('Viaje de Prueba')).toBeVisible()

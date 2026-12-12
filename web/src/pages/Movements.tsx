@@ -6,8 +6,9 @@ import { useDebounced, useMovementView, useViewScroll } from '../lib/viewState'
 import { financeKeys } from '../lib/queries'
 import { MonthSwitch, useTxSheet } from '../components/AppShell'
 import { TxGroups } from '../components/TxList'
-import { monthLabel, monthOf } from '../lib/dates'
+import { deviceTimezone, monthLabel, monthOf } from '../lib/dates'
 import { money } from '../lib/money'
+import { mailTimezoneHeaders } from '../lib/mailTimezone'
 import { pickable } from '../lib/accounts'
 import { useAccounts, useCategories, useDashboard, useMe, useTransactions } from '../lib/queries'
 
@@ -16,7 +17,7 @@ const PAGE = 50
 export function Movements() {
   const { data: me } = useMe()
   const tz = me?.timezone ?? 'America/Guayaquil'
-  const current = monthOf(new Date(), tz)
+  const current = monthOf(new Date(), deviceTimezone(tz))
   const { month, category, account, limit, q, setQ, update } = useMovementView(current)
   const search = useDebounced(q.trim())
   const cats = useCategories()
@@ -48,7 +49,7 @@ export function Movements() {
     const results: string[] = []
     for (const f of Array.from(files)) {
       try {
-        const res = await fetch('/api/import/eml', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'message/rfc822' }, body: f })
+        const res = await fetch('/api/import/eml', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'message/rfc822', ...mailTimezoneHeaders() }, body: f })
         const data = await res.json().catch(() => ({}))
         if (!res.ok) throw new ApiError(res.status, data?.error?.code ?? 'error', data?.error?.message ?? 'No se pudo importar.')
         results.push(`${f.name}: ${importMessage(data)}`)

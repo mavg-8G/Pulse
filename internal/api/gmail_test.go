@@ -175,6 +175,89 @@ func TestGmailReintentoRecuperaUnCorreoYaVisto(t *testing.T) {
 	}
 }
 
+func TestGmailUsaZonaDelNavegadorParaSincronizar(t *testing.T) {
+	e := newEnv(t)
+	ge := withGmail(t, e, false)
+	c := e.signup("viaje-gmail@example.com")
+	const address = "viaje-gmail@gmail.com"
+	ge.connectGmail(t, c, address)
+	raw := eml(t, "pichincha-consumo")
+	ge.g.Deliver(address, []byte(raw))
+	res := c.do("POST", "/api/gmail/sync", nil, withHeader("X-Pulse-Mail-Timezone", "Europe/Madrid"))
+	if res.Code != 200 || res.Body["created"] != float64(1) {
+		t.Fatalf("sincronización manual: %d %s", res.Code, res.Raw)
+	}
+	me := c.must(200, "GET", "/api/me", nil)
+	if me.str("mail_timezone") != "Europe/Madrid" || me.str("timezone") != "America/Guayaquil" {
+		t.Fatalf("preferencias inesperadas: %s", me.Raw)
+	}
+	c.must(204, "PATCH", "/api/me", map[string]any{"mail_timezone": "America/Guayaquil"})
+	next := strings.Replace(raw, "pichincha-consumo@", "otro-consumo@", 1)
+	ge.g.Deliver(address, []byte(next))
+	// Una sincronización sin cabecera usa la misma preferencia que el proceso programado.
+	if res := c.must(200, "POST", "/api/gmail/sync", nil); res.Body["created"] != float64(1) {
+		t.Fatalf("sincronización con zona recordada: %s", res.Raw)
+	}
+	res = c.must(200, "GET", "/api/transactions?source=gmail", nil)
+	items := res.Body["items"].([]any)
+	if len(items) != 2 {
+		t.Fatalf("gastos importados: %s", res.Raw)
+	}
+	want := map[string]string{"Europe/Madrid": "2026-10-12T16:24:00Z", "America/Guayaquil": "2026-10-12T23:24:00Z"}
+	for _, item := range items {
+		tx := item.(map[string]any)
+		zone := tx["occurred_timezone"].(string)
+		if tx["occurred_at"] != want[zone] {
+			t.Fatalf("zona o fecha inesperada: %v", tx)
+		}
+		delete(want, zone)
+	}
+}
+
+func TestGmailZonaHorariaAisladaPorUsuario(t *testing.T) {
+	e := newEnv(t)
+	ge := withGmail(t, e, false)
+	a := e.signup("viajero@example.com")
+	b := e.signup("ecuador@example.com")
+	const madridMail = "viajero@gmail.com"
+	const ecuadorMail = "ecuador@gmail.com"
+	ge.connectGmail(t, a, madridMail)
+	ge.connectGmail(t, b, ecuadorMail)
+
+	b.must(204, "PATCH", "/api/me", map[string]any{"mail_timezone": "America/Guayaquil"})
+	raw := []byte(eml(t, "pichincha-consumo"))
+	ge.g.Deliver(madridMail, raw)
+	ge.g.Deliver(ecuadorMail, raw)
+	if r := a.do("POST", "/api/gmail/sync", nil, withHeader("X-Pulse-Mail-Timezone", "Europe/Madrid")); r.Code != 200 || r.Body["created"] != float64(1) {
+		t.Fatalf("sincronización Madrid: %d %s", r.Code, r.Raw)
+	}
+	if r := b.must(200, "POST", "/api/gmail/sync", nil); r.Body["created"] != float64(1) {
+		t.Fatalf("sincronización Guayaquil: %s", r.Raw)
+	}
+
+	a.must(204, "PATCH", "/api/me", map[string]any{"mail_timezone": "Asia/Tokyo"})
+	if me := b.must(200, "GET", "/api/me", nil); me.str("mail_timezone") != "America/Guayaquil" {
+		t.Fatalf("cambió la preferencia del otro usuario: %s", me.Raw)
+	}
+	for _, tc := range []struct {
+		client     *client
+		zone, when string
+	}{
+		{a, "Europe/Madrid", "2026-10-12T16:24:00Z"},
+		{b, "America/Guayaquil", "2026-10-12T23:24:00Z"},
+	} {
+		r := tc.client.must(200, "GET", "/api/transactions?source=gmail", nil)
+		items := r.Body["items"].([]any)
+		if len(items) != 1 {
+			t.Fatalf("cantidad de gastos de %s: %s", tc.zone, r.Raw)
+		}
+		tx := items[0].(map[string]any)
+		if tx["occurred_timezone"] != tc.zone || tx["occurred_at"] != tc.when {
+			t.Fatalf("zona o fecha de %s: %v", tc.zone, tx)
+		}
+	}
+}
+
 func TestGmailConectarSincronizarDesconectar(t *testing.T) {
 	e := newEnv(t)
 	ge := withGmail(t, e, false)

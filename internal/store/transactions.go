@@ -11,20 +11,21 @@ import (
 )
 
 type Transaction struct {
-	ID          string    `json:"id"`
-	AccountID   string    `json:"account_id"`
-	CategoryID  string    `json:"category_id"`
-	AmountCents int64     `json:"amount_cents"`
-	Currency    string    `json:"currency"`
-	OccurredAt  time.Time `json:"occurred_at"`
-	Kind        string    `json:"kind"`
-	Merchant    string    `json:"merchant"`
-	Description string    `json:"description"`
-	Notes       string    `json:"notes"`
-	Source      string    `json:"source"`
-	Status      string    `json:"status"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID               string    `json:"id"`
+	AccountID        string    `json:"account_id"`
+	CategoryID       string    `json:"category_id"`
+	AmountCents      int64     `json:"amount_cents"`
+	Currency         string    `json:"currency"`
+	OccurredAt       time.Time `json:"occurred_at"`
+	OccurredTimezone string    `json:"occurred_timezone,omitempty"`
+	Kind             string    `json:"kind"`
+	Merchant         string    `json:"merchant"`
+	Description      string    `json:"description"`
+	Notes            string    `json:"notes"`
+	Source           string    `json:"source"`
+	Status           string    `json:"status"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 	// Version sube con cada cambio: la cola sin conexión la envía en If-Match para detectar conflictos.
 	Version int64  `json:"version"`
 	LastOp  string `json:"-"`
@@ -37,18 +38,25 @@ type Transaction struct {
 
 var ErrDuplicate = Conflict("ese correo ya fue importado")
 
+func (t Transaction) LocalOccurredAt(fallback *time.Location) time.Time {
+	if loc, err := time.LoadLocation(t.OccurredTimezone); err == nil && t.OccurredTimezone != "" {
+		return t.OccurredAt.In(loc)
+	}
+	return t.OccurredAt.In(fallback)
+}
+
 // Avoid unbounded decryption/aggregation allocations in the 256 MB container.
 const MaxQueryTransactions = 10000
 
 var ErrQueryLimit = errors.New("demasiados movimientos para una consulta")
 
-const txCols = `id, account_id, category_id, amount_cents, currency, occurred_at, kind, merchant_enc, description_enc, notes_enc, source, status, created_at, updated_at, version, last_op, foreign_fee_cents`
+const txCols = `id, account_id, category_id, amount_cents, currency, occurred_at, kind, merchant_enc, description_enc, notes_enc, source, status, created_at, updated_at, version, last_op, foreign_fee_cents, occurred_timezone`
 
 func scanTx(row interface{ Scan(...any) error }, s *crypto.Sealer) (*Transaction, error) {
 	var t Transaction
 	var occ, c, u string
 	var m, d, n []byte
-	err := row.Scan(&t.ID, &t.AccountID, &t.CategoryID, &t.AmountCents, &t.Currency, &occ, &t.Kind, &m, &d, &n, &t.Source, &t.Status, &c, &u, &t.Version, &t.LastOp, &t.ForeignFeeCents)
+	err := row.Scan(&t.ID, &t.AccountID, &t.CategoryID, &t.AmountCents, &t.Currency, &occ, &t.Kind, &m, &d, &n, &t.Source, &t.Status, &c, &u, &t.Version, &t.LastOp, &t.ForeignFeeCents, &t.OccurredTimezone)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -76,11 +84,11 @@ func (s *Store) CreateTransaction(ctx context.Context, userID string, sl *crypto
 		hash = t.MessageHash
 	}
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, category_id, amount_cents, currency, occurred_at, kind,
-		merchant_enc, description_enc, notes_enc, source, status, message_hash, parser, confidence, created_at, updated_at, foreign_fee_cents)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		merchant_enc, description_enc, notes_enc, source, status, message_hash, parser, confidence, created_at, updated_at, foreign_fee_cents, occurred_timezone)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		t.ID, userID, t.AccountID, t.CategoryID, t.AmountCents, t.Currency, TS(t.OccurredAt), t.Kind,
 		sl.SealRecord(t.ID, "tx.merchant", t.Merchant), sl.SealRecord(t.ID, "tx.description", t.Description), sl.SealRecord(t.ID, "tx.notes", t.Notes),
-		t.Source, t.Status, hash, t.Parser, t.Confidence, TS(now), TS(now), t.ForeignFeeCents)
+		t.Source, t.Status, hash, t.Parser, t.Confidence, TS(now), TS(now), t.ForeignFeeCents, t.OccurredTimezone)
 	if isUnique(err) {
 		return ErrDuplicate
 	}
@@ -109,11 +117,11 @@ func (e *VersionConflict) Unwrap() error { return ErrConflict }
 func (s *Store) UpdateTransactionIf(ctx context.Context, userID string, sl *crypto.Sealer, t *Transaction, expect int64, op string) error {
 	t.UpdatedAt = s.Clock.Now()
 	res, err := s.DB.ExecContext(ctx, `UPDATE transactions SET account_id = ?, category_id = ?, amount_cents = ?, currency = ?, occurred_at = ?, kind = ?,
-		merchant_enc = ?, description_enc = ?, notes_enc = ?, status = ?, updated_at = ?, version = version + 1, last_op = ?
+		merchant_enc = ?, description_enc = ?, notes_enc = ?, status = ?, updated_at = ?, version = version + 1, last_op = ?, occurred_timezone = ?
 		WHERE id = ? AND user_id = ? AND (? = 0 OR version = ?)`,
 		t.AccountID, t.CategoryID, t.AmountCents, t.Currency, TS(t.OccurredAt), t.Kind,
 		sl.SealRecord(t.ID, "tx.merchant", t.Merchant), sl.SealRecord(t.ID, "tx.description", t.Description), sl.SealRecord(t.ID, "tx.notes", t.Notes),
-		t.Status, TS(t.UpdatedAt), op, t.ID, userID, expect, expect)
+		t.Status, TS(t.UpdatedAt), op, t.OccurredTimezone, t.ID, userID, expect, expect)
 	if isFK(err) {
 		return ErrNotFound
 	}

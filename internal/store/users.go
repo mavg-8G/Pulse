@@ -14,6 +14,7 @@ type User struct {
 	Role         string
 	DEKEnc       []byte
 	Timezone     string
+	MailTimezone string
 	Theme        string
 	FailedLogins int
 	LockedUntil  *time.Time
@@ -21,13 +22,13 @@ type User struct {
 	CreatedAt    time.Time
 }
 
-const userCols = `id, email, password_hash, role, dek_enc, timezone, theme, failed_logins, locked_until, disabled_at, created_at`
+const userCols = `id, email, password_hash, role, dek_enc, timezone, mail_timezone, theme, failed_logins, locked_until, disabled_at, created_at`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	var locked, disabled sql.NullString
 	var created string
-	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.DEKEnc, &u.Timezone, &u.Theme, &u.FailedLogins, &locked, &disabled, &created)
+	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.DEKEnc, &u.Timezone, &u.MailTimezone, &u.Theme, &u.FailedLogins, &locked, &disabled, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -97,16 +98,9 @@ func (s *Store) SetPassword(ctx context.Context, userID, hash string) error {
 	return affected(s.DB.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID))
 }
 
-func (s *Store) UpdatePrefs(ctx context.Context, userID string, theme, tz *string) error {
-	if theme != nil {
-		if err := affected(s.DB.ExecContext(ctx, `UPDATE users SET theme = ? WHERE id = ?`, *theme, userID)); err != nil {
-			return err
-		}
-	}
-	if tz != nil {
-		return affected(s.DB.ExecContext(ctx, `UPDATE users SET timezone = ? WHERE id = ?`, *tz, userID))
-	}
-	return nil
+func (s *Store) UpdatePrefs(ctx context.Context, userID string, theme, tz, mailTZ *string) error {
+	return affected(s.DB.ExecContext(ctx, `UPDATE users SET theme = COALESCE(?, theme),
+		timezone = COALESCE(?, timezone), mail_timezone = COALESCE(?, mail_timezone) WHERE id = ?`, theme, tz, mailTZ, userID))
 }
 
 func (s *Store) SetDisabled(ctx context.Context, email string, disabled bool) (*User, error) {
