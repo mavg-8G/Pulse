@@ -15,7 +15,7 @@ import { useToast } from '../components/Toast'
 import { ApiError, del, errorMessage, get, patch, post } from '../lib/api'
 import { useAuth, wipeLocalData } from '../lib/auth'
 import { snapshot } from '../lib/outbox'
-import { dateTimeLabel } from '../lib/dates'
+import { dateTimeLabel, deviceTimezone, timezoneOptions } from '../lib/dates'
 import { useMe } from '../lib/queries'
 import { applyTheme } from '../lib/theme'
 import type { AuditEntry, PasskeyInfo, SessionInfo, Theme } from '../lib/types'
@@ -89,6 +89,8 @@ export function Settings({ view = 'prefs' }: { view?: 'prefs' | 'account' }) {
   const [sheet, setSheet] = useState<null | 'totp' | 'codes' | 'password'>(null)
   const [codes, setCodes] = useState<string[]>([])
   const [error, setError] = useState('')
+  const [savingTimezone, setSavingTimezone] = useState(false)
+  const [timezoneError, setTimezoneError] = useState('')
 
   const reloadSecurity = () => ['me', 'passkeys', 'sessions', 'activity'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
 
@@ -96,6 +98,20 @@ export function Settings({ view = 'prefs' }: { view?: 'prefs' | 'account' }) {
     applyTheme(t)
     await patch('/api/me', { theme: t })
     qc.invalidateQueries({ queryKey: ['me'] })
+  }
+  async function setTimezone(zone: string) {
+    setSavingTimezone(true)
+    setTimezoneError('')
+    try {
+      await patch('/api/me', zone ? { timezone: zone } : {
+        timezone_automatic: true, browser_timezone: deviceTimezone('') || undefined,
+      })
+      await qc.invalidateQueries({ queryKey: ['me'] })
+    } catch (e) {
+      setTimezoneError(errorMessage(e))
+    } finally {
+      setSavingTimezone(false)
+    }
   }
   async function addPasskey() {
     setError('')
@@ -286,8 +302,17 @@ export function Settings({ view = 'prefs' }: { view?: 'prefs' | 'account' }) {
             </button>
           </div>
           <div className="settings-row">
-            <span className="grow">Zona horaria<br /><span className="small faint">Define a qué día y mes pertenece cada gasto.</span></span>
-            <span className="muted">{tz}</span>
+            <label className="grow" htmlFor="profile-timezone">Zona horaria del perfil<br /><span className="small faint">Se usa para los periodos del presupuesto y los reportes.</span></label>
+            <select id="profile-timezone" aria-label="Zona horaria del perfil" className="select" disabled={!me || savingTimezone}
+              value={me?.timezone_automatic === false ? tz : ''} onChange={(e) => setTimezone(e.target.value)}>
+              <option value="">Automática ({me?.timezone_automatic === false ? deviceTimezone(tz) : tz})</option>
+              {timezoneOptions(tz, deviceTimezone('')).map((zone) => <option key={zone} value={zone}>{zone.replaceAll('_', ' ')}</option>)}
+            </select>
+          </div>
+          {timezoneError && <p className="error" role="alert">{timezoneError}</p>}
+          <div className="settings-row">
+            <span className="grow">Zona horaria del correo<br /><span className="small faint">Sigue la zona del navegador al importar compras.</span></span>
+            <span className="muted">{me?.mail_timezone || tz}</span>
           </div>
         </div>
       </section>

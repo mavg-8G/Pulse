@@ -2,6 +2,10 @@ export function deviceTimezone(fallback: string): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || fallback
 }
 
+export function timezoneOptions(...zones: string[]): string[] {
+  return [...new Set([...zones.filter(Boolean), 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])].sort()
+}
+
 export function timezoneCity(tz: string): string {
   return (tz.split('/').at(-1) ?? tz).replaceAll('_', ' ')
 }

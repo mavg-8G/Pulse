@@ -8,27 +8,28 @@ import (
 )
 
 type User struct {
-	ID           string
-	Email        string
-	PasswordHash string
-	Role         string
-	DEKEnc       []byte
-	Timezone     string
-	MailTimezone string
-	Theme        string
-	FailedLogins int
-	LockedUntil  *time.Time
-	DisabledAt   *time.Time
-	CreatedAt    time.Time
+	ID                string
+	Email             string
+	PasswordHash      string
+	Role              string
+	DEKEnc            []byte
+	Timezone          string
+	TimezoneAutomatic bool
+	MailTimezone      string
+	Theme             string
+	FailedLogins      int
+	LockedUntil       *time.Time
+	DisabledAt        *time.Time
+	CreatedAt         time.Time
 }
 
-const userCols = `id, email, password_hash, role, dek_enc, timezone, mail_timezone, theme, failed_logins, locked_until, disabled_at, created_at`
+const userCols = `id, email, password_hash, role, dek_enc, timezone, timezone_automatic, mail_timezone, theme, failed_logins, locked_until, disabled_at, created_at`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	var locked, disabled sql.NullString
 	var created string
-	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.DEKEnc, &u.Timezone, &u.MailTimezone, &u.Theme, &u.FailedLogins, &locked, &disabled, &created)
+	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.DEKEnc, &u.Timezone, &u.TimezoneAutomatic, &u.MailTimezone, &u.Theme, &u.FailedLogins, &locked, &disabled, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -98,9 +99,24 @@ func (s *Store) SetPassword(ctx context.Context, userID, hash string) error {
 	return affected(s.DB.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID))
 }
 
-func (s *Store) UpdatePrefs(ctx context.Context, userID string, theme, tz, mailTZ *string) error {
-	return affected(s.DB.ExecContext(ctx, `UPDATE users SET theme = COALESCE(?, theme),
-		timezone = COALESCE(?, timezone), mail_timezone = COALESCE(?, mail_timezone) WHERE id = ?`, theme, tz, mailTZ, userID))
+type UserPreferences struct {
+	Theme, Timezone, MailTimezone, BrowserTimezone *string
+	TimezoneAutomatic                              *bool
+}
+
+func (s *Store) UpdatePrefs(ctx context.Context, userID string, p UserPreferences) error {
+	if p.Timezone != nil && p.TimezoneAutomatic == nil {
+		manual := false
+		p.TimezoneAutomatic = &manual
+	}
+	return affected(s.DB.ExecContext(ctx, `UPDATE users SET
+		theme = COALESCE(:theme, theme),
+		timezone = COALESCE(:timezone, CASE WHEN COALESCE(:automatic, timezone_automatic) THEN :browser END, timezone),
+		timezone_automatic = COALESCE(:automatic, timezone_automatic),
+		mail_timezone = COALESCE(:mail, :browser, mail_timezone)
+		WHERE id = :id`,
+		sql.Named("theme", p.Theme), sql.Named("timezone", p.Timezone), sql.Named("automatic", p.TimezoneAutomatic),
+		sql.Named("browser", p.BrowserTimezone), sql.Named("mail", p.MailTimezone), sql.Named("id", userID)))
 }
 
 func (s *Store) SetDisabled(ctx context.Context, email string, disabled bool) (*User, error) {

@@ -64,6 +64,35 @@ test.describe('compras en distintas zonas horarias', () => {
   })
 })
 
+test('Ajustes sigue el cambio automático de zona del navegador', async ({ page }) => {
+  await register(page)
+  await page.goto('/ajustes')
+  const profile = page.getByLabel('Zona horaria del perfil', { exact: true })
+  const selected = profile.locator('option:checked')
+  await expect(selected).toHaveText('Automática (America/Guayaquil)')
+
+  const setBrowserTimezone = (zone: string) => page.evaluate((timezone) => {
+    const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions
+    Intl.DateTimeFormat.prototype.resolvedOptions = function () {
+      return { ...resolvedOptions.call(this), timeZone: timezone }
+    }
+    window.dispatchEvent(new Event('focus'))
+  }, zone)
+  await setBrowserTimezone('Europe/Madrid')
+  await expect(selected).toHaveText('Automática (Europe/Madrid)')
+  expect(await apiGet(page, '/api/me')).toMatchObject({
+    timezone: 'Europe/Madrid', mail_timezone: 'Europe/Madrid', timezone_automatic: true,
+  })
+
+  await profile.selectOption('America/Guayaquil')
+  await expect(selected).toHaveText('America/Guayaquil')
+  await setBrowserTimezone('Asia/Tokyo')
+  await expect(page.getByText('Asia/Tokyo', { exact: true }).filter({ visible: true })).toBeVisible()
+  await expect(selected).toHaveText('America/Guayaquil')
+  await profile.selectOption('')
+  await expect(selected).toHaveText('Automática (Asia/Tokyo)')
+})
+
 test('registrar, editar, buscar y borrar un gasto', async ({ page, isMobile }) => {
   await register(page)
   await apiPost(page, '/api/accounts', { name: 'Visa Pichincha', type: 'credit_card', card_suffix: '989', institution: 'Banco Pichincha' })

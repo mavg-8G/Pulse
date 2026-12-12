@@ -117,6 +117,37 @@ func TestZonasDePerfilYGastoAisladasPorUsuario(t *testing.T) {
 	}
 }
 
+func TestZonaAutomaticaDelPerfilSigueAlNavegador(t *testing.T) {
+	e := newEnv(t)
+	a := e.signup("viajero-auto@x.com")
+	b := e.signup("perfil-independiente@x.com")
+	old := a.must(201, "POST", "/api/transactions", map[string]any{
+		"account_id": a.firstID("/api/accounts"), "category_id": a.categoryID("Comida"),
+		"amount_cents": 1000, "occurred_at": "2026-07-12T10:00",
+	})
+	check := func(c *client, tz, mailTZ string, automatic bool) {
+		t.Helper()
+		me := c.must(200, "GET", "/api/me", nil)
+		if me.str("timezone") != tz || me.str("mail_timezone") != mailTZ || me.Body["timezone_automatic"] != automatic {
+			t.Fatalf("preferencias inesperadas: %s", me.Raw)
+		}
+	}
+
+	a.must(204, "PATCH", "/api/me", map[string]any{"browser_timezone": "Europe/Madrid"})
+	check(a, "Europe/Madrid", "Europe/Madrid", true)
+	a.must(204, "PATCH", "/api/me", map[string]any{"timezone": "Europe/London"})
+	a.must(204, "PATCH", "/api/me", map[string]any{"browser_timezone": "Asia/Tokyo"})
+	check(a, "Europe/London", "Asia/Tokyo", false)
+	a.must(204, "PATCH", "/api/me", map[string]any{"browser_timezone": "Asia/Tokyo", "timezone_automatic": true})
+	check(a, "Asia/Tokyo", "Asia/Tokyo", true)
+	check(b, "America/Guayaquil", "", true)
+
+	saved := a.must(200, "GET", "/api/transactions/"+old.str("id"), nil)
+	if saved.str("occurred_timezone") != "America/Guayaquil" || saved.str("occurred_at") != "2026-07-12T15:00:00Z" {
+		t.Fatalf("el cambio de zona modificó el gasto anterior: %s", saved.Raw)
+	}
+}
+
 func TestMovimientos(t *testing.T) {
 	e := newEnv(t)
 	c := e.signup("ana@x.com")

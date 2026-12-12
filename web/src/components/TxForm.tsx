@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, errorMessage } from '../lib/api'
 import { getPreference, putPreference } from '../lib/vault'
 import { sendOrQueue } from '../lib/outbox'
-import { deviceTimezone, localDateTimeISO, toLocalInput } from '../lib/dates'
+import { deviceTimezone, localDateTimeISO, timezoneOptions, toLocalInput } from '../lib/dates'
 import { detectLocationTimezone } from '../lib/locationTimezone'
 import { centsToInput, money, parseAmount } from '../lib/money'
 import { foreignFeeCents } from '../lib/foreignFee'
@@ -38,7 +38,7 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
   const [locationMessage, setLocationMessage] = useState('')
   const locationRequest = useRef(0)
   const dateTouched = useRef(false)
-  const timezones = useMemo(() => [...new Set([timezone, profileZone, deviceZone, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])].sort(), [timezone, profileZone, deviceZone])
+  const timezones = useMemo(() => timezoneOptions(timezone, profileZone, deviceZone), [timezone, profileZone, deviceZone])
   const [merchant, setMerchant] = useState(tx?.merchant ?? '')
   const [notes, setNotes] = useState(tx?.notes ?? '')
   const [learn, setLearn] = useState(false)

@@ -28,7 +28,7 @@ func (s *Server) rememberMailTimezone(r *http.Request, u *store.User) (string, e
 		return "", badRequest("Zona horaria de correo inválida.")
 	}
 	if zone != u.MailTimezone {
-		if err := s.store.UpdatePrefs(r.Context(), u.ID, nil, nil, &zone); err != nil {
+		if err := s.store.UpdatePrefs(r.Context(), u.ID, store.UserPreferences{MailTimezone: &zone}); err != nil {
 			return "", err
 		}
 	}

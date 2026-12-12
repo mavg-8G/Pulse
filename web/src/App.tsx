@@ -1,11 +1,12 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { StepUpHost } from './components/StepUp'
 import { useAuth } from './lib/auth'
 import { api } from './lib/api'
 import { deviceTimezone } from './lib/dates'
-import { useMe } from './lib/queries'
+import { financeKeys, useMe } from './lib/queries'
 import { applyTheme } from './lib/theme'
 import { EnrollPage, LoginPage, RegisterPage, VerifyPage } from './pages/AuthPages'
 import { GmailCallback } from './pages/GmailCallback'
@@ -21,34 +22,45 @@ const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m
 
 function Authenticated() {
   const { data: me } = useMe()
+  const qc = useQueryClient()
   const userId = me?.id
+  const profileZone = useRef(me?.timezone)
   useEffect(() => {
     if (me) applyTheme(me.theme)
   }, [me?.theme])
   useEffect(() => {
+    if (profileZone.current && me?.timezone && profileZone.current !== me.timezone) {
+      for (const key of financeKeys) void qc.invalidateQueries({ queryKey: key })
+    }
+    profileZone.current = me?.timezone
+  }, [me?.timezone, qc])
+  useEffect(() => {
     if (!userId) return
     const lifetime = new AbortController()
     let sent = ''
-    const syncMailZone = () => {
+    const syncBrowserZone = () => {
       if (document.visibilityState !== 'visible' || navigator.onLine === false) return
       const zone = deviceTimezone('')
       if (!zone || zone === sent) return
       sent = zone
-      api('PATCH', '/api/me', { mail_timezone: zone }, undefined, lifetime.signal).catch(() => {
-        if (sent === zone) sent = ''
-      })
+      api('PATCH', '/api/me', { browser_timezone: zone }, undefined, lifetime.signal)
+        .then(() => { if (!lifetime.signal.aborted) void qc.invalidateQueries({ queryKey: ['me'] }) })
+        .catch(() => { if (sent === zone) sent = '' })
     }
-    syncMailZone()
-    document.addEventListener('visibilitychange', syncMailZone)
-    window.addEventListener('focus', syncMailZone)
-    window.addEventListener('online', syncMailZone)
+    syncBrowserZone()
+    // Un cambio de zona del sistema también puede ocurrir con la pestaña visible.
+    const timer = window.setInterval(syncBrowserZone, 30_000)
+    document.addEventListener('visibilitychange', syncBrowserZone)
+    window.addEventListener('focus', syncBrowserZone)
+    window.addEventListener('online', syncBrowserZone)
     return () => {
       lifetime.abort()
-      document.removeEventListener('visibilitychange', syncMailZone)
-      window.removeEventListener('focus', syncMailZone)
-      window.removeEventListener('online', syncMailZone)
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', syncBrowserZone)
+      window.removeEventListener('focus', syncBrowserZone)
+      window.removeEventListener('online', syncBrowserZone)
     }
-  }, [userId])
+  }, [userId, qc])
   return (
     <AppShell>
       <StepUpHost />

@@ -5,6 +5,8 @@ export interface Me {
   email: string
   role: 'admin' | 'user'
   timezone: string
+  timezone_automatic?: boolean
+  mail_timezone?: string
   theme: Theme
   created_at: string
   mfa: { totp: boolean; passkeys: number; recovery_remaining: number }
