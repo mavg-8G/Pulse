@@ -35,7 +35,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "fake-indexeddb": "^6.2.9",
-    "jsdom": "^31.2.0",
+    "jsdom": "^31.3.0",
     "otpauth": "^9.6.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
