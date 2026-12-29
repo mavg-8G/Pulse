@@ -2,7 +2,7 @@ import { apiGet, expect, register, test } from './helpers'
 
 test.use({ actionTimeout: 10_000, navigationTimeout: 20_000 })
 
-test('dos personas registran, cierran y liquidan un grupo compartido en ambos idiomas', async ({ page, browser }) => {
+test('dos personas registran, cierran y liquidan un grupo compartido en ambos idiomas', async ({ page, browser, isMobile }) => {
   test.setTimeout(120_000)
   const partnerContext = await browser.newContext({ locale: 'es-EC', timezoneId: 'America/Guayaquil' })
   const partnerPage = await partnerContext.newPage()
@@ -13,12 +13,16 @@ test('dos personas registran, cierran y liquidan un grupo compartido en ambos id
     const partnerID = (await apiGet(partnerPage, '/api/me')).id
 
     await page.bringToFront()
-    await page.goto('/compartidos')
+    await page.getByRole('link', { name: isMobile ? 'Gastos compartidos' : 'Compartidos', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Gastos compartidos' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await page.getByLabel('Nombre', { exact: true }).fill('Hogar compartido')
     await page.getByLabel('Moneda').selectOption('EUR')
     await page.getByRole('button', { name: 'Crear', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Invitar a una persona' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.getByRole('link', { name: 'Añadir gasto', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Añadir gasto' })).toBeInViewport()
     const groupID = (await apiGet(page, '/api/shared'))[0].id
     await page.getByLabel('Correo de su cuenta Pulse').fill(partner.email)
     await page.getByRole('button', { name: 'Invitar', exact: true }).click()

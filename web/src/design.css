@@ -842,3 +842,73 @@ html { scroll-padding-top: calc(var(--topbar-h) + env(safe-area-inset-top) + 12p
 .report-metric:nth-child(2) { animation-delay: 60ms; }
 .report-metric:nth-child(3) { animation-delay: 120ms; }
 .report-metric:nth-child(4) { animation-delay: 180ms; }
+
+/* Gastos compartidos */
+.topbar-shared[aria-current='page'] { color: var(--accent); background: var(--accent-soft); }
+@media (min-width: 1024px) { .topbar-shared { display: none; } }
+.shared-page { max-width: 1320px; margin: 0 auto; }
+.shared-head { align-items: flex-end; }
+.shared-language { width: 150px; flex: none; }
+.shared-setup, .shared-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.shared-workspace { grid-template-columns: minmax(0, 1.35fr) minmax(300px, .85fr); }
+.shared-main, .shared-side { display: grid; gap: 20px; min-width: 0; }
+.shared-panel { min-width: 0; }
+#shared-add { scroll-margin-top: calc(var(--topbar-h) + 20px); }
+.shared-panel p.muted { margin: 8px 0 18px; font-size: .86rem; line-height: 1.55; }
+.shared-section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; min-width: 0; }
+.shared-section-head h2, .shared-invitation h2 { font-size: 1.08rem; margin: 0; }
+.shared-section-head h3 { font-size: .93rem; margin: 0; }
+.shared-eyebrow { color: var(--accent); font-size: .69rem; text-transform: uppercase; letter-spacing: .09em; font-weight: 700; margin: 0 0 5px; }
+.shared-icon, .shared-count { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 1.15rem; }
+.shared-count { font: 600 .8rem var(--font-num); }
+.shared-create-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 120px) auto; align-items: end; gap: 12px; }
+.shared-group-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 32px 0 16px; }
+.shared-group-heading h2 { font-size: 1.4rem; overflow-wrap: anywhere; }
+.shared-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.shared-fields input, .shared-form-fields input { min-width: 0; max-width: 100%; }
+.shared-form-fields { display: grid; gap: 14px; }
+.shared-hint { color: var(--ink-2); font-size: .77rem; line-height: 1.55; overflow-wrap: anywhere; margin: 12px 0; }
+.shared-empty { color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 18px; font-size: .85rem; line-height: 1.5; margin-top: 16px; }
+.shared-alert, .shared-notice { padding: 12px 16px; margin: 0 0 18px; border-radius: 10px; background: color-mix(in srgb, var(--over) 10%, var(--surface)); color: var(--over); font-size: .87rem; overflow-wrap: anywhere; }
+.shared-notice { margin: 16px 0 0; }
+.shared-summary { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; display: grid; gap: 20px; }
+.shared-summary h3, .shared-invite-form h3 { font-size: .86rem; margin: 0 0 8px; }
+.shared-lines, .shared-expenses, .shared-members, .shared-payments, .shared-history { list-style: none; padding: 0; margin: 0; }
+.shared-lines li, .shared-payment-title { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: .85rem; }
+.shared-lines li > span, .shared-payment-title span { min-width: 0; overflow-wrap: anywhere; }
+.shared-lines .num, .shared-payment-title .num { flex: none; }
+.shared-summary-action { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 8px; }
+.shared-cohort { padding: 12px; background: var(--surface-2); border-radius: 10px; margin-top: 10px; overflow-wrap: anywhere; font-size: .83rem; }
+.shared-expenses { margin-top: 14px; }
+.shared-expenses > li { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+.shared-expense-icon, .shared-avatar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); color: var(--accent); font-weight: 700; }
+.shared-expense-info { display: grid; gap: 3px; flex: 1; min-width: 0; font-size: .85rem; overflow-wrap: anywhere; }
+.shared-expense-info span, .shared-expense-info time { color: var(--ink-2); font-size: .75rem; }
+.shared-amount { white-space: nowrap; font-size: .85rem; }
+.shared-closures { display: grid; gap: 12px; margin-top: 14px; }
+.shared-closure { padding: 16px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.shared-payments > li { padding: 10px 0; border-top: 1px solid var(--line); }
+.shared-paid { color: var(--accent); font-size: .77rem; font-weight: 600; }
+.shared-members { display: grid; gap: 14px; margin-top: 18px; }
+.shared-members > li { display: flex; gap: 12px; min-width: 0; font-size: .83rem; }
+.shared-members > li > div { min-width: 0; overflow-wrap: anywhere; }
+.shared-member-status { display: block; color: var(--ink-2); margin-top: 3px; font-size: .76rem; }
+.shared-history { color: var(--ink-2); margin-top: 6px; font-size: .72rem; line-height: 1.5; }
+.shared-invite-form, .shared-leave { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 18px; }
+.shared-invite-form { display: grid; gap: 10px; }
+.shared-invite-form .btn { justify-self: start; }
+.shared-invitation { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 20px; }
+@media (max-width: 800px) {
+  .shared-setup, .shared-workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .shared-main, .shared-side { gap: 16px; }
+}
+@media (max-width: 520px) {
+  .shared-head { align-items: stretch; }
+  .shared-language { width: 100%; max-width: 180px; }
+  .shared-create-fields { grid-template-columns: minmax(0, 1fr) minmax(88px, .5fr); }
+  .shared-create-fields .btn { grid-column: 1 / -1; }
+  .shared-fields { grid-template-columns: minmax(0, 1fr); }
+  .shared-fields input[type='date'], .shared-form-fields input[type='date'] { appearance: none; min-inline-size: 0; }
+  .shared-summary-action .btn { width: 100%; }
+  .shared-expenses > li { align-items: flex-start; }
+}

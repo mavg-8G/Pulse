@@ -4,7 +4,7 @@ import { useConfirm } from './Confirm'
 import { monthOf, shiftMonth } from '../lib/dates'
 import { useDashboard, useMe } from '../lib/queries'
 import type { Transaction } from '../lib/types'
-import { IconHome, IconList, IconPlan, IconPlus, IconPulse, IconReport, IconSettings, PulseMark } from './icons'
+import { IconHome, IconList, IconPlan, IconPlus, IconPulse, IconReport, IconSettings, IconWallet, PulseMark } from './icons'
 import { Sheet } from './Sheet'
 import { SyncStatus } from './SyncStatus'
 import { TxForm } from './TxForm'
@@ -104,6 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="topbar-tools">
               <SyncStatus tz={tz} />
               <button className="btn btn-primary topbar-add" onClick={() => open()}><IconPlus /><span>Nuevo gasto</span></button>
+              <NavLink to="/compartidos" className="icon-btn topbar-shared" aria-label={sharedLanguage === 'en' ? 'Shared expenses' : 'Gastos compartidos'}><IconWallet /></NavLink>
               <NavLink to="/ajustes" end className="icon-btn topbar-settings" aria-label="Ajustes"><IconSettings /></NavLink>
               <Link className="avatar" to="/ajustes/cuenta" aria-label="Mi cuenta">{initial}</Link>
             </div>
