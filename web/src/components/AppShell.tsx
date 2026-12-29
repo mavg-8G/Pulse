@@ -9,6 +9,7 @@ import { Sheet } from './Sheet'
 import { SyncStatus } from './SyncStatus'
 import { TxForm } from './TxForm'
 import { BuildVersion } from './BuildVersion'
+import { useSharedLanguage } from '../lib/sharedLanguage'
 
 const TxSheetCtx = createContext<(tx?: Transaction) => void>(() => {})
 export const useTxSheet = () => useContext(TxSheetCtx)
@@ -21,12 +22,14 @@ const nav = [
   { to: '/reportes', label: 'Reportes', icon: <IconReport /> },
 ]
 const manage = [
+  { to: '/compartidos', label: 'Compartidos' },
   { to: '/ajustes/cuentas', label: 'Cuentas' },
   { to: '/ajustes/categorias', label: 'Categorías' },
 ]
 
 export function AppShell({ children }: { children: ReactNode }) {
   const ask = useConfirm()
+  const sharedLanguage = useSharedLanguage()
   const { data: me } = useMe()
   const tz = me?.timezone ?? 'America/Guayaquil'
   const current = monthOf(new Date(), tz)
@@ -96,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/" className="brand" aria-label="Pulse, inicio"><PulseMark /><span translate="no">Pulse</span></Link>
             <nav className="topnav" aria-label="Principal">
               {nav.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className="topnav-link" viewTransition>{n.label}{n.to === '/movimientos' && count}</NavLink>)}
-              {manage.map((n) => <NavLink key={n.to} to={n.to} className="topnav-link" viewTransition>{n.label}</NavLink>)}
+              {manage.map((n) => <NavLink key={n.to} to={n.to} className="topnav-link" viewTransition>{n.to === '/compartidos' && sharedLanguage === 'en' ? 'Shared' : n.label}</NavLink>)}
             </nav>
             <div className="topbar-tools">
               <SyncStatus tz={tz} />

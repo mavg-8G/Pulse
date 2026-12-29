@@ -41,7 +41,7 @@ func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 }
 
 func (s *Store) UserByEmail(ctx context.Context, email string) (*User, error) {
-	return scanUser(s.DB.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE email = ?`, email))
+	return scanUser(s.DB.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE email = ? AND NOT EXISTS (SELECT 1 FROM shared_deleted_users d WHERE d.user_id=users.id)`, email))
 }
 
 func (s *Store) User(ctx context.Context, id string) (*User, error) {
@@ -49,7 +49,7 @@ func (s *Store) User(ctx context.Context, id string) (*User, error) {
 }
 
 func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+userCols+` FROM users ORDER BY created_at`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+userCols+` FROM users WHERE NOT EXISTS (SELECT 1 FROM shared_deleted_users d WHERE d.user_id=users.id) ORDER BY created_at`)
 	if err != nil {
 		return nil, err
 	}
@@ -154,5 +154,14 @@ func (s *Store) ResetMFA(ctx context.Context, userID string) error {
 // reglas, sesiones, MFA, push, Gmail). El registro de seguridad no tiene clave foránea: se conserva
 // hasta que vence su retención (AuditRetention), como declara /privacidad.
 func (s *Store) DeleteUser(ctx context.Context, userID string) error {
-	return affected(s.DB.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, userID))
+	return s.Tx(ctx, func(tx *sql.Tx) error {
+		var count int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM shared_members WHERE user_id = ?`, userID).Scan(&count); err != nil {
+			return err
+		}
+		if count > 0 {
+			return Conflict("No se puede eliminar una cuenta que pertenece a un grupo compartido; sus registros deben resolverse primero.")
+		}
+		return affected(tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, userID))
+	})
 }

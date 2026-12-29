@@ -18,6 +18,7 @@ import { snapshot } from '../lib/outbox'
 import { dateTimeLabel, deviceTimezone, timezoneOptions } from '../lib/dates'
 import { useMe } from '../lib/queries'
 import { applyTheme } from '../lib/theme'
+import { useSharedLanguage } from '../lib/sharedLanguage'
 import type { AuditEntry, PasskeyInfo, SessionInfo, Theme } from '../lib/types'
 import { deviceName, passkeyError, passkeysSupported, registerPasskey } from '../lib/webauthn'
 import { RecoveryCodes, TotpSetup } from './AuthPages'
@@ -60,6 +61,7 @@ const eventText: Record<string, string> = {
 }
 
 const dataLinks = [
+  { to: '/compartidos', title: 'Gastos compartidos', description: 'Grupos, gastos y cierres compartidos', icon: IconWallet },
   { to: '/ajustes/cuenta', title: 'Mi cuenta', description: 'Contraseña, seguridad y sesiones', icon: IconKey },
   { to: '/ajustes/cuentas', title: 'Cuentas y tarjetas', description: 'Bancos, tarjetas y moneda de cada cuenta', icon: IconWallet },
   { to: '/ajustes/categorias', title: 'Categorías', description: 'Organiza tus gastos', icon: IconTag },
@@ -75,6 +77,7 @@ function browserName(ua: string) {
 /** Ajustes (preferencias) y Mi cuenta (sesiones y seguridad) comparten estado; `view` elige qué se muestra. */
 export function Settings({ view = 'prefs' }: { view?: 'prefs' | 'account' }) {
   const ask = useConfirm()
+  const sharedLanguage = useSharedLanguage()
   const { motion, toggleMotion } = useMotion()
   const { data: me } = useMe()
   const { refresh } = useAuth()
@@ -325,7 +328,7 @@ export function Settings({ view = 'prefs' }: { view?: 'prefs' | 'account' }) {
           {dataLinks.map(({ to, title, description, icon: Icon }) => (
             <Link className="settings-shortcut" key={to} to={to}>
               <span className="settings-icon"><Icon /></span>
-              <span><strong>{title}</strong><small>{description}</small></span>
+              <span><strong>{to === '/compartidos' && sharedLanguage === 'en' ? 'Shared expenses' : title}</strong><small>{to === '/compartidos' && sharedLanguage === 'en' ? 'Groups, expenses and closures' : description}</small></span>
               <span className="settings-nav-chevron"><IconChevronRight /></span>
             </Link>
           ))}

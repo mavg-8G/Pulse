@@ -114,11 +114,11 @@ func deleteUser(ctx context.Context, a *app, email, confirm string) error {
 		return fmt.Errorf("para confirmar repite el email: pulse user delete %s --confirmar %s", u.Email, u.Email)
 	}
 	_, gmailErr := a.store.Gmail(ctx, u.ID)
-	if err := a.store.DeleteUser(ctx, u.ID); err != nil {
+	if err := a.store.DeleteUserPreservingShared(ctx, u.ID, a.keys); err != nil {
 		return err
 	}
 	a.store.Audit(ctx, u.ID, "admin_delete", "cli", "", nil)
-	fmt.Println("Cuenta y datos eliminados. Los respaldos que la contengan se borran al rotar (se guardan los últimos 15).")
+	fmt.Println("Cuenta y datos personales eliminados. Los registros compartidos se conservan bajo una identidad anónima. Los respaldos anteriores se borran al rotar (se guardan los últimos 15).")
 	if gmailErr == nil {
 		fmt.Println("Tenía Gmail conectado: el token ya no existe en Pulse; la persona puede quitar el acceso en https://myaccount.google.com/permissions")
 	}

@@ -14,6 +14,7 @@ import { Home } from './pages/Home'
 import { Landing } from './pages/Landing'
 import { Movements } from './pages/Movements'
 import { Plan } from './pages/Plan'
+import { Shared } from './pages/Shared'
 
 const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })))
 const Accounts = lazy(() => import('./pages/Accounts').then((m) => ({ default: m.Accounts })))
@@ -68,6 +69,7 @@ function Authenticated() {
         <Route path="/" element={<Home />} />
         <Route path="/movimientos" element={<Movements />} />
         <Route path="/plan" element={<Plan />} />
+        <Route path="/compartidos" element={<Shared />} />
         <Route path="/reportes" element={<Reports />} />
         <Route path="/ajustes" element={<Settings />} />
         <Route path="/ajustes/cuenta" element={<Settings view="account" />} />

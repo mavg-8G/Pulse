@@ -89,3 +89,11 @@ Se conservó la adaptación de la clave ED25519 del secret al destino configurad
 Se añadió `ssh-keygen -y -P ''` con salida descartada para rechazar una identidad ilegible o cifrada antes de intentar SSH. Diez casos offline pasan con una clave efímera de pruebas y OpenSSH de Git; incluyen privadas válidas y rechazo de texto malformado o de una pública en lugar de privada. No se publicaron claves privadas ni fixtures.
 
 La identidad local `pulse_deploy` se validó sin imprimirla y coincide con su archivo público. La consulta SSH de solo lectura `status` al destino configurado fue rechazada con `Permission denied (publickey,password)`: además de volver a guardar la privada correcta en el secret, queda revisar la autorización y permisos del usuario `deploy` en el VPS. No se modificó el servidor ni se actualizaron secrets de GitHub desde esta sesión.
+
+## Gastos compartidos — 29 de diciembre de 2026
+
+- `go test ./...`: todos los paquetes pasan con SQLite y CGO. Las pruebas cubren separación de gastos personales, EUR y USD, permisos, pertenencia por fecha, cierres, pagos, reinvitaciones, migración y conservación de datos cifrados.
+- `npm run lint`, `npm test` y `npm run build`: correctos; 102 pruebas de interfaz y utilidades pasan, incluyendo idioma, fechas, errores, actualización y cancelación de consultas.
+- `npx playwright test e2e/compartidos.spec.ts`: pasa en escritorio y móvil con dos cuentas y un servidor local aislado. Verifica una compra de 30 €, otra de 20 €, el pago pendiente de 10 €, cierre, transferencia registrada, recarga y cambio de idioma. El navegador usa el service worker normal de la aplicación.
+- El selector español/inglés se aplica a la zona de gastos compartidos y su enlace de navegación. La interfaz previa de Pulse sigue en español; no se ha completado su traducción global.
+- Los cierres anteriores a la introducción de periodos de pertenencia se conservan. Los gastos abiertos anteriores a la creación supuesta del grupo no se pueden calcular automáticamente sin revisar la pertenencia histórica.

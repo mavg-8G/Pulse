@@ -150,6 +150,20 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/security/totp", s.withStepUp(s.deleteTOTP))
 	mux.HandleFunc("POST /api/security/recovery-codes", s.withStepUp(s.regenRecovery))
 
+	// Shared ledgers are separate from personal finances.
+	mux.HandleFunc("GET /api/shared", s.full(s.sharedGroups))
+	mux.HandleFunc("POST /api/shared", s.full(s.createSharedGroup))
+	mux.HandleFunc("POST /api/shared/{group}/invite", s.full(s.inviteShared))
+	mux.HandleFunc("POST /api/shared/{group}/accept", s.full(s.acceptShared))
+	mux.HandleFunc("DELETE /api/shared/{group}/invite", s.full(s.declineShared))
+	mux.HandleFunc("POST /api/shared/{group}/leave", s.full(s.leaveShared))
+	mux.HandleFunc("GET /api/shared/{group}/members", s.full(s.sharedMembers))
+	mux.HandleFunc("GET /api/shared/{group}/expenses", s.full(s.sharedExpenses))
+	mux.HandleFunc("POST /api/shared/{group}/expenses", s.full(s.addSharedExpense))
+	mux.HandleFunc("GET /api/shared/{group}/summary", s.full(s.sharedSummary))
+	mux.HandleFunc("GET /api/shared/{group}/closures", s.full(s.sharedClosures))
+	mux.HandleFunc("POST /api/shared/{group}/closures", s.full(s.closeShared))
+	mux.HandleFunc("POST /api/shared/{group}/payments/{payment}", s.full(s.recordSharedPayment))
 	// Finanzas
 	// Importación de correos y reglas de categoría
 	mux.HandleFunc("POST /api/import/eml", s.full(s.importEML))
