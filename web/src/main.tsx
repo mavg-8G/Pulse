@@ -10,14 +10,15 @@ import './design.css'
 import { App } from './App'
 import { ToastProvider } from './components/Toast'
 import { ConfirmProvider } from './components/Confirm'
-import { ApiError } from './lib/api'
+import { retryQuery, retryQueryDelay } from './lib/queryRetry'
 import { AuthProvider } from './lib/auth'
 
 const qc = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      retry: (n, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && n < 2,
+      retry: retryQuery,
+      retryDelay: retryQueryDelay,
       refetchOnWindowFocus: true,
     },
   },
