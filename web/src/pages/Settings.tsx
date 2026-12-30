@@ -9,6 +9,7 @@ import { useMotion } from '../components/AppShell'
 import { IconChevronRight, IconKey, IconPause, IconPulse, IconReport, IconTag, IconWallet } from '../components/icons'
 import { SettingsHeading, SettingsNavigation } from '../components/SettingsNavigation'
 import { BackupSettings } from '../components/BackupSettings'
+import { InviteSettings } from '../components/InviteSettings'
 import { GmailSettings } from '../components/GmailSettings'
 import { NotificationSettings } from '../components/NotificationSettings'
 import { useToast } from '../components/Toast'
@@ -25,6 +26,7 @@ import { RecoveryCodes, TotpSetup } from './AuthPages'
 import { legalPage, text, useText } from '../lib/i18n'
 
 const eventText: Record<string, string> = {
+  invite_created: 'Invitación de registro creada',
   sensitive_access: 'Acceso autorizado a una operación sensible',
   factor_enrollment_started: 'Inicio de configuración de segundo factor',
   register: 'Cuenta creada',
@@ -69,7 +71,7 @@ const dataLinks = [
   { to: '/reportes', title: 'Reportes y exportar', description: 'Resumen de gastos, conciliación y CSV', icon: IconReport },
 ]
 const englishLinks: Record<string, [string, string]> = { '/compartidos': ['Shared expenses', 'Groups, expenses and closures'], '/ajustes/cuenta': ['My account', 'Password, security and sessions'], '/ajustes/cuentas': ['Accounts and cards', 'Banks, cards and each account’s currency'], '/ajustes/categorias': ['Categories', 'Organize your expenses'], '/reportes': ['Reports and export', 'Spending overview, reconciliation and CSV'] }
-const englishEvents: Record<string, string> = { sensitive_access: 'Sensitive operation authorized', factor_enrollment_started: 'Second factor setup started', register: 'Account created', login_password_ok: 'Password accepted', login_ok: 'Signed in', login_failed: 'Failed sign-in attempt', login_locked: 'Sign-in attempted with locked account', mfa_failed: 'Incorrect second factor', mfa_enrolled: 'Second factor configured', totp_enabled: 'Authenticator app enabled', totp_disabled: 'Authenticator app removed', passkey_added: 'Passkey added', passkey_removed: 'Passkey removed', passkey_register_failed: 'Passkey rejected', recovery_regenerated: 'New recovery codes', password_changed: 'Password changed', password_change_failed: 'Password change failed', session_revoked: 'Session signed out remotely', logout: 'Signed out', step_up: 'Identity confirmed', gmail_connected: 'Gmail connected', gmail_disconnected: 'Gmail disconnected', gmail_broken: 'Pulse lost Gmail access', gmail_connect_failed: 'Gmail connection failed', gmail_shadow_changed: 'Shadow mode changed', gmail_server_configured: 'Server Google credentials changed', gmail_server_cleared: 'Server Google credentials cleared', gemini_enabled: 'Gemini enabled', gemini_disabled: 'Gemini disabled', email_imported: 'Email imported', csv_exported: 'Transactions exported to CSV', template_unknown: 'Unrecognized bank email', backup_manual: 'Manual encrypted backup created', backup_downloaded: 'Encrypted backup downloaded' }
+const englishEvents: Record<string, string> = { invite_created: 'Registration invitation created', sensitive_access: 'Sensitive operation authorized', factor_enrollment_started: 'Second factor setup started', register: 'Account created', login_password_ok: 'Password accepted', login_ok: 'Signed in', login_failed: 'Failed sign-in attempt', login_locked: 'Sign-in attempted with locked account', mfa_failed: 'Incorrect second factor', mfa_enrolled: 'Second factor configured', totp_enabled: 'Authenticator app enabled', totp_disabled: 'Authenticator app removed', passkey_added: 'Passkey added', passkey_removed: 'Passkey removed', passkey_register_failed: 'Passkey rejected', recovery_regenerated: 'New recovery codes', password_changed: 'Password changed', password_change_failed: 'Password change failed', session_revoked: 'Session signed out remotely', logout: 'Signed out', step_up: 'Identity confirmed', gmail_connected: 'Gmail connected', gmail_disconnected: 'Gmail disconnected', gmail_broken: 'Pulse lost Gmail access', gmail_connect_failed: 'Gmail connection failed', gmail_shadow_changed: 'Shadow mode changed', gmail_server_configured: 'Server Google credentials changed', gmail_server_cleared: 'Server Google credentials cleared', gemini_enabled: 'Gemini enabled', gemini_disabled: 'Gemini disabled', email_imported: 'Email imported', csv_exported: 'Transactions exported to CSV', template_unknown: 'Unrecognized bank email', backup_manual: 'Manual encrypted backup created', backup_downloaded: 'Encrypted backup downloaded' }
 
 function browserName(ua: string) {
   const b = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : text('Navegador', 'Browser')
@@ -365,7 +367,10 @@ export function Settings({ view = 'prefs' }: { view?: 'prefs' | 'account' }) {
         </div>
       </section>
 
-      {me?.role === 'admin' && <BackupSettings tz={tz} />}
+      {me?.role === 'admin' && <>
+        <BackupSettings tz={tz} />
+        <InviteSettings />
+      </>}
       </div>
       </div>
 

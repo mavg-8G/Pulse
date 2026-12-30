@@ -1,5 +1,4 @@
-// Package admin agrupa las operaciones que solo se hacen desde la línea de comandos
-// del servidor (no existen endpoints web de administración).
+// Package admin agrupa operaciones de administración del servidor.
 package admin
 
 import (
