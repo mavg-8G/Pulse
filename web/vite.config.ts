@@ -18,6 +18,7 @@ export default defineConfig({
       injectRegister: false, // se registra desde main.tsx (sin scripts en línea: la CSP no los permite)
       manifest: false, // usamos public/manifest.webmanifest
       workbox: {
+        clientsClaim: true, // al activarse, toma el control de las páginas que ya están abiertas
         importScripts: ['/push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: '/index.html',

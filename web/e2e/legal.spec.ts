@@ -54,10 +54,11 @@ test('páginas legales accesibles en ambos temas y enlazadas desde el acceso', a
 
 test('con el service worker activo, /privacidad no se reemplaza por la app', async ({ page }) => {
   await register(page)
-  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated', null, { timeout: 15_000 })
-  await page.goto('/ajustes')
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 10_000 })
+  // La activación debe tomar el control de la pestaña abierta sin recargarla.
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 15_000 })
+  await page.getByRole('link', { name: 'Ajustes', exact: true }).click()
   await page.getByRole('link', { name: /Política de privacidad/ }).click()
+  await expect(page).toHaveURL(/\/privacidad$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Política de privacidad' })).toBeVisible()
   await expect(page.locator('#root')).toHaveCount(0)
 })
