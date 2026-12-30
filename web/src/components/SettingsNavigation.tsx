@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom'
 import { IconBell, IconChevronRight, IconExchange, IconKey, IconMail, IconReport, IconSettings, IconWallet } from './icons'
 import { useSharedLanguage } from '../lib/sharedLanguage'
 
-const english: Record<string,string> = { 'Personal':'Personal', 'Finanzas':'Finances', 'Privacidad y respaldo':'Privacy and backup', 'Apariencia':'Appearance', 'Notificaciones':'Notifications', 'Cuentas y tarjetas':'Accounts and cards', 'Tus datos':'Your data', 'Correo del banco':'Bank email', 'Cambio de moneda':'Currency conversion', 'Privacidad':'Privacy', 'Respaldo':'Backup' }
+const english: Record<string,string> = { 'Personal':'Personal', 'Finanzas':'Finances', 'Privacidad y respaldo':'Privacy and backup', 'Apariencia':'Appearance', 'Notificaciones':'Notifications', 'Cuentas y tarjetas':'Accounts and cards', 'Tus datos':'Your data', 'Correo del banco':'Bank email', 'Cambio de moneda':'Currency conversion', 'Privacidad':'Privacy', 'Respaldo':'Backup', 'Administración':'Administration', 'Invitaciones':'Invitations' }
 
-type Section = { label: string; icon: ComponentType } & ({ id: string; to?: never } | { to: string; id?: never })
-const groups: { label: string; sections: Section[] }[] = [
+type Section = { label: string; icon: ComponentType; adminOnly?: boolean } & ({ id: string; to?: never } | { to: string; id?: never })
+const groups: { label: string; sections: Section[]; adminOnly?: boolean }[] = [
   { label: 'Personal', sections: [
     { id: 'h-look', label: 'Apariencia', icon: IconSettings },
     { id: 'h-notifications', label: 'Notificaciones', icon: IconBell },
@@ -19,7 +19,10 @@ const groups: { label: string; sections: Section[] }[] = [
   ] },
   { label: 'Privacidad y respaldo', sections: [
     { id: 'h-legal', label: 'Privacidad', icon: IconKey },
-    { id: 'h-backup', label: 'Respaldo', icon: IconReport },
+    { id: 'h-backup', label: 'Respaldo', icon: IconReport, adminOnly: true },
+  ] },
+  { label: 'Administración', adminOnly: true, sections: [
+    { id: 'h-invites', label: 'Invitaciones', icon: IconKey },
   ] },
 ]
 
@@ -41,11 +44,11 @@ export function SettingsNavigation({ admin }: { admin: boolean }) {
 
   return (
     <nav className="settings-index" aria-label={language === 'en' ? 'Settings sections' : 'Secciones de ajustes'} lang={language}>
-      {groups.map((group) => (
+      {groups.filter((group) => !group.adminOnly || admin).map((group) => (
         <div className="settings-nav-group" key={group.label}>
           <p>{labelFor(group.label)}</p>
           <ul>
-            {group.sections.filter(({ id }) => id !== 'h-backup' || admin).map(({ id, to, label, icon: Icon }) => {
+            {group.sections.filter((section) => !section.adminOnly || admin).map(({ id, to, label, icon: Icon }) => {
               const content = <>
                 <span className="settings-icon"><Icon /></span>
                 <span>{labelFor(label)}</span>

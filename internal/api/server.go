@@ -192,6 +192,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/admin/gmail", s.full(s.adminGmail))
 	mux.HandleFunc("PUT /api/admin/gmail", s.adminOnly(s.adminSetGmail))
 	mux.HandleFunc("DELETE /api/admin/gmail", s.adminOnly(s.adminDeleteGmail))
+	mux.HandleFunc("POST /api/admin/invites", s.adminOnly(s.adminCreateInvite))
 	mux.HandleFunc("GET /api/admin/backups", s.full(s.adminBackups))
 	mux.HandleFunc("POST /api/admin/backups", s.adminOnly(s.adminBackupNow))
 	mux.HandleFunc("GET /api/admin/backups/latest", s.adminOnly(s.adminBackupDownload))

@@ -188,7 +188,9 @@ Sustituye `tu@correo.com` por tu correo. Copia el código que empieza por `PLS-`
 
 El código se muestra **una sola vez**, permite un único registro y, en este ejemplo, vence en dos horas. Si lo perdiste o caducó, genera otra invitación. `pulse invite list` muestra el estado de las invitaciones, pero no recupera los códigos.
 
-Para invitar a otra persona con el rol normal de usuario:
+Para invitar a otra persona, entra con tu cuenta de administrador y abre **Ajustes → Administración → Invitaciones**. Escribe su correo, pulsa **Generar código** y confirma tu identidad si Pulse te lo pide. **Copiar invitación** incluye el código y el enlace de registro para que se los envíes por privado. El código permite un registro como usuario, está vinculado al correo y vence en 72 horas.
+
+También puedes generar una invitación de usuario desde la terminal:
 
 ```bash
 sudo docker exec pulse /pulse invite create --email persona@example.com
