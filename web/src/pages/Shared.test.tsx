@@ -8,7 +8,7 @@ vi.mock('../lib/api', async (importOriginal) => {
   const original = await importOriginal<typeof import('../lib/api')>()
   return { ...original, api: vi.fn() }
 })
-vi.mock('../lib/queries', () => ({ useMe: () => ({ data: { id: 'a' } }) }))
+vi.mock('../lib/queries', () => ({ useMe: () => ({ data: { id: 'a' } }), useCategories: () => ({ data: [] }) }))
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); setSharedLanguage('es'); localStorage.clear() })
 
@@ -84,7 +84,6 @@ describe('shared expenses', () => {
   it('switches errors, dates and dollar formatting between Spanish and English', async () => {
     setSharedLanguage('en')
     vi.mocked(api).mockImplementation(async (_method, path) => {
-      if (path === '/api/me') return undefined as never
       if (path === '/api/shared') return [{ id: 'g', name: 'Home', currency: 'USD', status: 'accepted', created_by: 'a' }] as never
       if (path.includes('/members')) return [{ user_id: 'a', email: 'a@example.com', status: 'accepted', periods: [{ start: '2026-01-01', end: '' }] }] as never
       if (path.includes('/expenses')) return [{ id: 'e', payer_id: 'a', amount_cents: 1250, date: '2026-01-02', category: 'Food', description: 'Groceries' }] as never
@@ -99,7 +98,7 @@ describe('shared expenses', () => {
     expect((await screen.findAllByText(/\$12\.50/)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/Select the exact dates of a closed period/)).toBeTruthy()
     expect(document.querySelector('time[datetime="2026-01-02"]')?.textContent).toBe(sharedDate('2026-01-02', 'en'))
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'es' } })
+    act(() => setSharedLanguage('es'))
     expect(await screen.findByRole('heading', { name: 'Gastos compartidos' })).toBeTruthy()
     expect(screen.getByText('El periodo se solapa con un cierre.')).toBeTruthy()
     expect(document.querySelector('time[datetime="2026-01-02"]')?.textContent).toBe(sharedDate('2026-01-02', 'es'))
@@ -171,7 +170,7 @@ describe('shared expenses', () => {
     vi.mocked(api).mockImplementation(async (method, path, body) => {
       if (path === '/api/shared') return [{ id: 'g', name: 'Home', currency: 'EUR', status: 'accepted', created_by: 'a' }] as never
       if (path.includes('/members')) return [{ user_id: 'a', email: 'a@example.com', status: 'accepted', periods: [{ start: '2026-01-01', end: '' }] }, { user_id: 'b', email: 'b@example.com', status: 'accepted', periods: [{ start: '2026-01-01', end: '' }] }] as never
-      if (method === 'PUT' && path.includes('/expenses/')) { expect(body).toMatchObject({ description: 'Updated', amount_cents: 500 }); return undefined as never }
+      if (method === 'PUT' && path.includes('/expenses/')) { expect(body).toMatchObject({ description: 'Updated', amount_cents: 500, category: 'Food' }); return undefined as never }
       if (path.includes('/expenses')) return [{ id: 'e', payer_id: 'a', amount_cents: 500, date: '2026-01-02', category: 'Food', description: 'Groceries' }] as never
       if (path.includes('/summary')) return { contributions: [], payments: [], cohorts: [] } as never
       if (path.includes('/closures')) return { closures: [], payments: [], contributions: [] } as never

@@ -2,7 +2,23 @@ import { apiGet, expect, register, test } from './helpers'
 
 test.use({ actionTimeout: 10_000, navigationTimeout: 20_000 })
 
-test('dos personas registran, cierran y liquidan un grupo compartido en ambos idiomas', async ({ page, browser, isMobile }) => {
+test('el único miembro registra un gasto con una categoría sin elegir cuenta', async ({ page }) => {
+  await register(page)
+  const { id } = await apiGet(page, '/api/me')
+  await page.goto('/compartidos')
+  await page.getByLabel('Nombre', { exact: true }).fill('Mi grupo')
+  await page.getByRole('button', { name: 'Crear', exact: true }).click()
+  await expect(page.getByLabel('Quién pagó')).toHaveValue(id)
+  await expect(page.getByRole('combobox', { name: 'Cuenta', exact: true })).toHaveCount(0)
+  await page.getByLabel('Importe').fill('12,50')
+  await page.getByRole('group', { name: 'Categoría', exact: true }).getByRole('button', { name: 'Comida', exact: true }).click()
+  await page.getByLabel('Descripción').fill('Compra del primer día')
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Compra del primer día' })).toContainText('Comida')
+  await expect(page.getByText('No hay diferencias pendientes.')).toBeVisible()
+})
+
+test('dos personas registran, cierran y liquidan un grupo compartido', async ({ page, browser, isMobile }) => {
   test.setTimeout(120_000)
   const partnerContext = await browser.newContext({ locale: 'es-EC', timezoneId: 'America/Guayaquil' })
   const partnerPage = await partnerContext.newPage()
@@ -41,7 +57,7 @@ test('dos personas registran, cierran y liquidan un grupo compartido en ambos id
 
     await page.getByLabel('Quién pagó').selectOption(firstID)
     await page.getByLabel('Importe').fill('30')
-    await page.getByLabel('Tipo', { exact: true }).fill('Supermercado')
+    await page.getByRole('group', { name: 'Categoría', exact: true }).getByRole('button', { name: 'Comida', exact: true }).click()
     await page.getByLabel('Descripción').fill('Compra semanal')
     await page.getByRole('button', { name: 'Guardar', exact: true }).click()
     await expect(page.getByText(/Compra semanal/)).toBeVisible()
@@ -51,7 +67,7 @@ test('dos personas registran, cierran y liquidan un grupo compartido en ambos id
     await expect(page.getByText('Compra semanal editada')).toBeVisible()
     await page.getByRole('button', { name: 'Mostrar', exact: true }).click()
     await expect(page.getByText(/editó un gasto/)).toBeVisible()
-    await page.getByLabel('Categoría', { exact: true }).selectOption('Supermercado')
+    await page.getByLabel('Categoría', { exact: true }).selectOption('Comida')
     const download = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Descargar CSV' }).click()
     expect((await download).suggestedFilename()).toMatch(/\.csv$/)
@@ -60,7 +76,7 @@ test('dos personas registran, cierran y liquidan un grupo compartido en ambos id
     await partnerPage.getByRole('button', { name: 'Actualizar grupo' }).click()
     await partnerPage.getByLabel('Quién pagó').selectOption(partnerID)
     await partnerPage.getByLabel('Importe').fill('20')
-    await partnerPage.getByLabel('Tipo', { exact: true }).fill('Supermercado')
+    await partnerPage.getByRole('group', { name: 'Categoría', exact: true }).getByRole('button', { name: 'Comida', exact: true }).click()
     await partnerPage.getByLabel('Descripción').fill('Compra siguiente')
     await partnerPage.getByRole('button', { name: 'Guardar', exact: true }).click()
     await expect(partnerPage.getByText(/Compra siguiente/)).toBeVisible()
@@ -84,16 +100,11 @@ test('dos personas registran, cierran y liquidan un grupo compartido en ambos id
     expect(closed.payments).toEqual([])
 
     await page.bringToFront()
-    await page.getByLabel('Idioma').selectOption('en')
-    await expect(page.getByRole('heading', { name: 'Shared expenses' })).toBeVisible()
-    await page.bringToFront()
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Shared expenses' })).toBeVisible()
-    await page.getByLabel('Group', { exact: true }).selectOption(groupID)
-    await expect(page.getByText(/Compra siguiente/)).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Closures' })).toBeVisible()
-    await page.getByLabel('Language').selectOption('es')
     await expect(page.getByRole('heading', { name: 'Gastos compartidos' })).toBeVisible()
+    await page.getByLabel('Grupo', { exact: true }).selectOption(groupID)
+    await expect(page.getByText(/Compra siguiente/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Cierres' })).toBeVisible()
   } finally {
     await partnerContext.close()
   }

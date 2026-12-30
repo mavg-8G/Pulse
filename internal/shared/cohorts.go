@@ -38,9 +38,6 @@ func CalculateByMembership(periods []MembershipPeriod, expenses []DatedExpense) 
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		if len(members) < 2 {
-			return nil, nil, nil, errors.New("expense requires at least two members")
-		}
 		validPayer := false
 		for _, id := range members {
 			if id == e.PayerID {

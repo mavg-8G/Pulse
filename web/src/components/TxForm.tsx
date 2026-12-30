@@ -1,4 +1,5 @@
 import { useConfirm } from './Confirm'
+import { CategoryChoices } from './CategoryChoices'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, errorMessage } from '../lib/api'
@@ -76,9 +77,6 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
   const eligible = (id?: string) => choices.some((a) => a.id === id) ? id! : ''
   const effectiveAccount = tx ? accountId : eligible(accountId) || eligible(defaultAccountId) || eligible(remembered) || choices[0]?.id || ''
   const currency = tx && effectiveAccount === tx.account_id ? tx.currency : (accounts.find((a) => a.id === effectiveAccount)?.currency ?? 'USD')
-  const tops = useMemo(() => categories.filter((c) => !c.parent_id && !c.archived), [categories])
-  const children = (id: string) => categories.filter((c) => c.parent_id === id && !c.archived)
-  const selectedParent = categories.find((c) => c.id === categoryId)?.parent_id || categoryId
   const cents = parseAmount(amount)
   const fee = tx ? foreignFeeCents(tx) : 0
 
@@ -207,23 +205,7 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
       </div>
       <fieldset tabIndex={-1} data-field="category" aria-describedby={fieldError === 'category' ? 'tx-category-error' : undefined} aria-invalid={fieldError === 'category'} style={{ border: 0, padding: 0, margin: '14px 0 0' }}>
         <legend className="small muted" style={{ fontWeight: 600, marginBottom: 8 }}>{t('Categoría','Category')}</legend>
-        <div className="chips">
-          {tops.map((c) => (
-            <button type="button" key={c.id} className="chip" aria-pressed={selectedParent === c.id && categoryId === c.id} onClick={() => setCategoryId(c.id)}>
-              <span aria-hidden="true">{c.icon}</span>
-              {c.name}
-            </button>
-          ))}
-        </div>
-        {selectedParent && children(selectedParent).length > 0 && (
-          <div className="chips" style={{ marginTop: 8 }}>
-            {children(selectedParent).map((c) => (
-              <button type="button" key={c.id} className="chip" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(c.id)}>
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
+        <CategoryChoices categories={categories} selectedId={categoryId} onSelect={(category) => setCategoryId(category.id)} />
       </fieldset>
       {fieldError === 'category' && <p id="tx-category-error" className="error" role="alert">{error}</p>}
       <div className="grid-2">

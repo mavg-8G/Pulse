@@ -163,9 +163,6 @@ func (s *Store) AddSharedExpense(ctx context.Context, e SharedExpense) error {
 		if err != nil {
 			return err
 		}
-		if len(members) < 2 {
-			return Conflict("Se necesitan al menos dos miembros en la fecha del gasto.")
-		}
 		payerFound := false
 		for _, member := range members {
 			if member == e.PayerID {

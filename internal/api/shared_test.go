@@ -129,6 +129,40 @@ func TestSharedAPIUsesMembersOnExpenseDate(t *testing.T) {
 	}
 }
 
+func TestSharedExpenseWithOneMember(t *testing.T) {
+	e := newEnv(t)
+	e.clock.Set(time.Date(2026, 12, 1, 23, 58, 0, 0, time.UTC))
+	a := e.signup("solo-owner@example.com")
+	b := e.signup("solo-invited@example.com")
+	aid := a.must(200, "GET", "/api/me", nil).str("id")
+	bid := b.must(200, "GET", "/api/me", nil).str("id")
+	group := a.must(201, "POST", "/api/shared", map[string]any{"name": "Home", "currency": "EUR"}).str("id")
+	path := "/api/shared/" + group
+	a.must(204, "POST", path+"/invite", map[string]any{"email": "solo-invited@example.com"})
+	body := map[string]any{"payer_id": bid, "amount_cents": 3000, "date": "2026-12-01", "category": "Comida", "description": "Groceries"}
+	a.must(409, "POST", path+"/expenses", body)
+	body["payer_id"] = aid
+	id := a.must(201, "POST", path+"/expenses", body).str("id")
+	body["amount_cents"] = 3200
+	a.must(204, "PUT", path+"/expenses/"+id, body)
+	query := "?start=2026-12-01&end=2026-12-01"
+	preview := a.must(200, "GET", path+"/summary"+query, nil)
+	if len(preview.Body["payments"].([]any)) != 0 || !strings.Contains(preview.Raw, `"amount_cents":3200`) {
+		t.Fatalf("solo expense summary: %s", preview.Raw)
+	}
+	e.clock.Set(time.Date(2026, 12, 2, 0, 1, 0, 0, time.UTC))
+	b.must(204, "POST", path+"/accept", nil)
+	body["date"] = "2026-12-02"
+	body["amount_cents"] = 2000
+	a.must(201, "POST", path+"/expenses", body)
+	mixed := a.must(200, "GET", path+"/summary?start=2026-12-01&end=2026-12-02", nil)
+	payments := mixed.Body["payments"].([]any)
+	if len(payments) != 1 || payments[0].(map[string]any)["amount_cents"] != float64(2000) {
+		t.Fatalf("only the expense after joining should affect the balance: %s", mixed.Raw)
+	}
+	a.must(201, "POST", path+"/closures", map[string]any{"start": "2026-12-01", "end": "2026-12-01", "expected": preview.Body["contributions"], "expected_payments": preview.Body["payments"], "expected_cohorts": preview.Body["cohorts"]})
+}
+
 func TestSharedGroupCurrencies(t *testing.T) {
 	e := newEnv(t)
 	a := e.signup("currency-shared@example.com")

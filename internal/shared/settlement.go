@@ -21,10 +21,10 @@ type Payment struct {
 
 // Payments compares every contribution to the maximum. If several members share
 // the maximum, each shortfall is distributed among them in user ID order. Any
-// remainder cents go to the first recipients in that order.
+// remainder cents go to the first recipients in that order. A sole member owes nothing.
 func Payments(contributions []Contribution) ([]Payment, error) {
-	if len(contributions) < 2 {
-		return nil, errors.New("at least two members are required")
+	if len(contributions) == 0 {
+		return nil, errors.New("at least one member is required")
 	}
 	seen := make(map[string]bool, len(contributions))
 	var max int64

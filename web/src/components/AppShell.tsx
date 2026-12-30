@@ -40,10 +40,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const unreadShared = sharedAlerts?.filter(a => !a.read_at).length ?? 0
   useEffect(() => {
     const refresh = () => { void queryClient.invalidateQueries({ queryKey: ['shared-alerts'] }) }
-    const refreshLanguage = () => { void queryClient.invalidateQueries({ queryKey: ['me'] }) }
     window.addEventListener('pulse-shared-alerts-changed', refresh)
-    window.addEventListener('pulse-language-changed', refreshLanguage)
-    return () => { window.removeEventListener('pulse-shared-alerts-changed', refresh); window.removeEventListener('pulse-language-changed', refreshLanguage) }
+    return () => window.removeEventListener('pulse-shared-alerts-changed', refresh)
   }, [queryClient])
   const tz = me?.timezone ?? 'America/Guayaquil'
   const current = monthOf(new Date(), tz)

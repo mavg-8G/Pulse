@@ -15,7 +15,6 @@ export function sharedErrorMessage(error: unknown, language: SharedLanguage): st
   }
   if (error.status === 409) {
     const translations: [string, string][] = [
-      ['al menos dos miembros en la fecha', 'At least two members must belong to the group on the expense date.'],
       ['Quien pagó debe ser miembro', 'The payer must belong to the group on the expense date.'],
       ['fecha del gasto no puede estar en el futuro', 'The expense date cannot be in the future (UTC calendar).'],
       ['cerrar una fecha futura', 'A future date cannot be closed (UTC calendar).'],

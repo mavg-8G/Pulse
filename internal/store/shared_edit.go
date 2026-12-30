@@ -70,9 +70,6 @@ func (s *Store) ChangeSharedExpense(ctx context.Context, groupID, userID, id str
 			if err != nil {
 				return err
 			}
-			if len(members) < 2 {
-				return Conflict("Se necesitan al menos dos miembros en la fecha del gasto.")
-			}
 			found := false
 			for _, member := range members {
 				if member == e.PayerID {
