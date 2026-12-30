@@ -58,13 +58,18 @@ describe('shared expenses', () => {
     confirm.mockRestore()
   })
   it('shows only members who belonged on the entered expense date', async () => {
+    let memberRequests = 0
     vi.mocked(api).mockImplementation(async (_method, path) => {
       if (path === '/api/shared') return [{ id: 'g', name: 'Home', currency: 'EUR', status: 'accepted', created_by: 'a' }] as never
-      if (path.includes('/members')) return [
-        { user_id: 'a', email: 'a@example.com', status: 'accepted', periods: [{ start: '2026-01-01', end: '' }] },
-        { user_id: 'b', email: 'b@example.com', status: 'left', periods: [{ start: '2026-01-01', end: '2026-01-31' }] },
-        { user_id: 'c', email: 'c@example.com', status: 'accepted', periods: [{ start: '2026-02-01', end: '' }] },
-      ] as never
+      if (path.includes('/members')) {
+        memberRequests++
+        if (memberRequests > 1) return new Promise(() => {}) as never
+        return [
+          { user_id: 'a', email: 'a@example.com', status: 'accepted', periods: [{ start: '2026-01-01', end: '' }] },
+          { user_id: 'b', email: 'b@example.com', status: 'left', periods: [{ start: '2026-01-01', end: '2026-01-31' }] },
+          { user_id: 'c', email: 'c@example.com', status: 'accepted', periods: [{ start: '2026-02-01', end: '' }] },
+        ] as never
+      }
       if (path.includes('/expenses')) return [] as never
       if (path.includes('/summary')) return { contributions: [], payments: [], cohorts: [] } as never
       if (path.includes('/closures')) return { closures: [], payments: [], contributions: [] } as never
@@ -80,6 +85,21 @@ describe('shared expenses', () => {
     expect([...payer.options].map(o=>o.value)).toEqual(['', 'a', 'b'])
     fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-02-01' } })
     expect(screen.getByText('Miembros en esa fecha: a@example.com, c@example.com')).toBeTruthy()
+    fireEvent.change(payer, { target: { value: 'c' } })
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-01-01' } })
+    expect(memberRequests).toBe(1)
+    expect(payer.value).toBe('c')
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar grupo' }))
+    expect(memberRequests).toBe(2)
+    expect(payer.disabled).toBe(false)
+    expect(payer.value).toBe('c')
+    expect([...payer.options].map(o=>o.value)).toEqual(['', 'a', 'c'])
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2025-12-31' } })
+    expect(payer.disabled).toBe(true)
+    expect(screen.getByText('Nadie pertenecía al grupo en esa fecha. Elige otra fecha.')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-02-01' } })
+    expect(payer.disabled).toBe(false)
+    expect(payer.value).toBe('c')
   })
   it('switches errors, dates and dollar formatting between Spanish and English', async () => {
     setSharedLanguage('en')

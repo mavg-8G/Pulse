@@ -10,6 +10,7 @@ import { previousMonth, sharedCsv, type SharedExportRow } from '../lib/sharedExp
 
 type Group = { id: string; name: string; currency: string; status: string; created_by: string }
 type Member = { user_id: string; email: string; status: string; periods?: { start: string; end: string }[] }
+const emptyMembers: Member[] = []
 type Expense = { id: string; payer_id: string; amount_cents: number; date: string; category: string; description: string }
 type Payment = { from_user_id: string; to_user_id: string; amount_cents: number }
 type Recorded = Payment & { id: string; closure_id: string; method: string | null; paid_at: string | null }
@@ -26,7 +27,8 @@ export function Shared() {
  const t = (es: string, english: string) => en ? english : es
  const [groups,setGroups] = useState<Group[]>([])
  const [groupId,setGroupId] = useState('')
- const [members,setMembers] = useState<Member[]>([])
+ const [memberRoster,setMemberRoster] = useState<{ groupId: string; members: Member[] } | null>(null)
+ const [memberLoadFailed,setMemberLoadFailed] = useState(false)
  const [expenses,setExpenses] = useState<Expense[]>([])
  const [expensesLoaded,setExpensesLoaded] = useState(false)
  const [summary,setSummary] = useState<Summary | null>(null)
@@ -55,19 +57,30 @@ export function Shared() {
  const [end,setEnd] = useState(today)
  const [revision,setRevision] = useState(0)
  const group = groups.find(g=>g.id===groupId)
+ const membersLoaded = memberRoster?.groupId === groupId
+ const members = membersLoaded ? memberRoster.members : emptyMembers
  const refresh=()=>setRevision(v=>v+1)
  const message=(e:unknown)=>sharedErrorMessage(e,lang)
  const run=async (fn:()=>Promise<unknown>)=>{try {setError(null);await fn();refresh()} catch(e){setError(e);if(e instanceof ApiError && e.message.includes('aportaciones cambiaron')) refresh()}}
  useEffect(()=>{let alive=true;const lifetime=new AbortController();api<Group[]>('GET','/api/shared',undefined,undefined,lifetime.signal).then(v=>{if(alive)setGroups(v)}).catch(e=>{if(alive)setError(e)});return ()=>{alive=false;lifetime.abort()}},[revision])
  useEffect(()=>{
-  if(!groupId || group?.status!=='accepted') {setMembers([]);setExpenses([]);setExpensesLoaded(false);setSummary(null);setClosures([]);setClosuresLoaded(false);setPayments([]);setSnapshots([]);return}
+  setMemberLoadFailed(false)
+  if(!groupId || group?.status!=='accepted') {setMemberRoster(null);return}
   let alive=true
   const lifetime=new AbortController()
-  setMembers([]); setExpenses([]); setExpensesLoaded(false); setSummary(null); setClosures([]); setClosuresLoaded(false); setPayments([]); setSnapshots([])
+  api<Member[]>('GET',`/api/shared/${encodeURIComponent(groupId)}/members`,undefined,undefined,lifetime.signal)
+   .then(m=>{if(alive)setMemberRoster({groupId,members:m})})
+   .catch(e=>{if(alive){setMemberLoadFailed(true);setError(e)}})
+  return ()=>{alive=false;lifetime.abort()}
+ },[groupId,group?.status,revision])
+ useEffect(()=>{
+  if(!groupId || group?.status!=='accepted') {setExpenses([]);setExpensesLoaded(false);setSummary(null);setClosures([]);setClosuresLoaded(false);setPayments([]);setSnapshots([]);return}
+  let alive=true
+  const lifetime=new AbortController()
+  setExpenses([]); setExpensesLoaded(false); setSummary(null); setClosures([]); setClosuresLoaded(false); setPayments([]); setSnapshots([])
   const base=`/api/shared/${encodeURIComponent(groupId)}`
   const query=`?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`
   setSummaryError(null)
-  api<Member[]>('GET',base+'/members',undefined,undefined,lifetime.signal).then(m=>{if(alive)setMembers(m)}).catch(e=>{if(alive)setError(e)})
   api<Expense[]>('GET',base+'/expenses'+query,undefined,undefined,lifetime.signal).then(items=>{if(alive){setExpenses(items);setExpensesLoaded(true)}}).catch(e=>{if(alive)setError(e)})
   api<{closures:Closure[];payments:Recorded[];contributions:Snapshot[]}>('GET',base+'/closures',undefined,undefined,lifetime.signal).then(c=>{if(alive){setClosures(c.closures);setPayments(c.payments);setSnapshots(c.contributions);setClosuresLoaded(true)}}).catch(e=>{if(alive)setError(e)})
   api<Summary>('GET',base+'/summary'+query,undefined,undefined,lifetime.signal).then(s=>{if(alive)setSummary(s)}).catch(e=>{if(alive)setSummaryError(e)})
@@ -83,6 +96,11 @@ export function Shared() {
  const eligibleMembers=members.filter(m=>(m.periods ?? []).some(p=>p.start && p.start<=date && (!p.end || date<=p.end)))
  const preferredPayer = payer || me?.id
  const selectedPayer = eligibleMembers.find(m=>m.user_id===preferredPayer)?.user_id ?? ''
+ const payerHint = !membersLoaded
+  ? memberLoadFailed ? t('No se pudieron cargar las personas. Pulsa «Actualizar grupo».','Unable to load people. Select “Refresh group”.') : t('Cargando personas del grupo…','Loading group members…')
+  : !date ? t('Elige la fecha del gasto.','Choose the expense date.')
+  : eligibleMembers.length === 0 ? t('Nadie pertenecía al grupo en esa fecha. Elige otra fecha.','Nobody belonged to the group on that date. Choose another date.')
+  : ''
  const selectedCategory = expenseCategories.find(c=>!c.archived && (category?.id ? c.id===category.id : c.name===category?.name))
  const money=(n:number)=>new Intl.NumberFormat(en?'en-US':'es-ES',{style:'currency',currency:group?.currency ?? 'EUR'}).format(n/100)
  const base=`/api/shared/${encodeURIComponent(groupId)}`
@@ -165,7 +183,7 @@ export function Shared() {
       <div className="shared-section-head"><div><p className="shared-eyebrow">{t('Registrar','Record')}</p><h2>{editing ? t('Editar gasto','Edit expense') : t('Añadir gasto','Add expense')}</h2></div><span className="shared-icon" aria-hidden="true">+</span></div>
       <p className="muted">{t('Registra aquí solo los gastos que compartís.','Record only the expenses you share here.')}</p>
       <div className="shared-form-fields"><label className="field"><span>{t('Fecha','Date')}</span><input className="input" required type="date" max={today} value={date} onChange={e=>setDate(e.target.value)}/></label>
-       <label className="field"><span>{t('Quién pagó','Paid by')}</span><select className="select" required value={selectedPayer} onChange={e=>setPayer(e.target.value)}><option value="" disabled>{t('Seleccionar','Select')}</option>{eligibleMembers.map(m=><option key={m.user_id} value={m.user_id}>{person(m.user_id)}</option>)}</select></label>
+       <div className="field"><label htmlFor="shared-payer">{t('Quién pagó','Paid by')}</label><select id="shared-payer" className="select" required disabled={eligibleMembers.length === 0} aria-describedby={payerHint ? 'shared-payer-hint' : undefined} value={selectedPayer} onChange={e=>setPayer(e.target.value)}><option value="" disabled>{t('Seleccionar','Select')}</option>{eligibleMembers.map(m=><option key={m.user_id} value={m.user_id}>{person(m.user_id)}</option>)}</select>{payerHint && <p id="shared-payer-hint" className="shared-hint" role="status">{payerHint}</p>}</div>
        <label className="field"><span>{t('Importe','Amount')} ({group.currency})</span><input className="input" required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0,00"/></label>
        <fieldset className="shared-category-field">
         <legend>{t('Categoría','Category')}</legend>
