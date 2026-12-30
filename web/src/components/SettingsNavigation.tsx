@@ -1,6 +1,9 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { Link } from 'react-router-dom'
 import { IconBell, IconChevronRight, IconExchange, IconKey, IconMail, IconReport, IconSettings, IconWallet } from './icons'
+import { useSharedLanguage } from '../lib/sharedLanguage'
+
+const english: Record<string,string> = { 'Personal':'Personal', 'Finanzas':'Finances', 'Privacidad y respaldo':'Privacy and backup', 'Apariencia':'Appearance', 'Notificaciones':'Notifications', 'Cuentas y tarjetas':'Accounts and cards', 'Tus datos':'Your data', 'Correo del banco':'Bank email', 'Cambio de moneda':'Currency conversion', 'Privacidad':'Privacy', 'Respaldo':'Backup' }
 
 type Section = { label: string; icon: ComponentType } & ({ id: string; to?: never } | { to: string; id?: never })
 const groups: { label: string; sections: Section[] }[] = [
@@ -21,6 +24,8 @@ const groups: { label: string; sections: Section[] }[] = [
 ]
 
 export function SettingsNavigation({ admin }: { admin: boolean }) {
+  const language = useSharedLanguage()
+  const labelFor = (text: string) => language === 'en' ? english[text] ?? text : text
   const [hash, setHash] = useState(() => window.location.hash)
   useEffect(() => {
     const update = () => setHash(window.location.hash)
@@ -35,15 +40,15 @@ export function SettingsNavigation({ admin }: { admin: boolean }) {
   }, [admin])
 
   return (
-    <nav className="settings-index" aria-label="Secciones de ajustes">
+    <nav className="settings-index" aria-label={language === 'en' ? 'Settings sections' : 'Secciones de ajustes'} lang={language}>
       {groups.map((group) => (
         <div className="settings-nav-group" key={group.label}>
-          <p>{group.label}</p>
+          <p>{labelFor(group.label)}</p>
           <ul>
             {group.sections.filter(({ id }) => id !== 'h-backup' || admin).map(({ id, to, label, icon: Icon }) => {
               const content = <>
                 <span className="settings-icon"><Icon /></span>
-                <span>{label}</span>
+                <span>{labelFor(label)}</span>
                 <span className="settings-nav-chevron"><IconChevronRight /></span>
               </>
               return <li key={to ?? id}>

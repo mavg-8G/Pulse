@@ -1,5 +1,6 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { post } from './api'
+import { getLanguage } from './sharedLanguage'
 
 export const passkeysSupported = () => typeof window !== 'undefined' && !!window.PublicKeyCredential
 
@@ -15,8 +16,8 @@ export async function passkeyAssertion() {
 }
 
 export function passkeyError(e: unknown): string | null {
-  if (e instanceof Error && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return 'Se canceló la verificación con passkey.'
-  if (e instanceof Error && e.name === 'InvalidStateError') return 'Esta passkey ya está registrada en tu cuenta.'
+  if (e instanceof Error && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return getLanguage() === 'en' ? 'Passkey verification was cancelled.' : 'Se canceló la verificación con passkey.'
+  if (e instanceof Error && e.name === 'InvalidStateError') return getLanguage() === 'en' ? 'This passkey is already registered to your account.' : 'Esta passkey ya está registrada en tu cuenta.'
   return null
 }
 
@@ -27,5 +28,5 @@ export function deviceName(): string {
   if (/Android/.test(ua)) return 'Android'
   if (/Mac/.test(ua)) return 'Mac'
   if (/Windows/.test(ua)) return 'Windows'
-  return 'Este dispositivo'
+  return getLanguage() === 'en' ? 'This device' : 'Este dispositivo'
 }

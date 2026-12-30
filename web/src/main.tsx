@@ -12,6 +12,7 @@ import { ToastProvider } from './components/Toast'
 import { ConfirmProvider } from './components/Confirm'
 import { retryQuery, retryQueryDelay } from './lib/queryRetry'
 import { AuthProvider } from './lib/auth'
+import { useText } from './lib/i18n'
 
 const qc = new QueryClient({
   defaultOptions: {
@@ -31,6 +32,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 }
 
 function UpdateBar() {
+  const t = useText()
   const [show, setShow] = useState(false)
   useEffect(() => {
     notifyUpdate = () => setShow(true)
@@ -38,8 +40,8 @@ function UpdateBar() {
   if (!show) return null
   return (
     <div className="update-bar" role="status">
-      Hay una versión nueva de Pulse.
-      <button className="btn btn-primary btn-sm" onClick={() => updateSW?.(true)}>Actualizar</button>
+      {t('Hay una versión nueva de Pulse.', 'A new version of Pulse is available.')}
+      <button className="btn btn-primary btn-sm" onClick={() => updateSW?.(true)}>{t('Actualizar', 'Update')}</button>
     </div>
   )
 }

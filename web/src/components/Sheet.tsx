@@ -1,8 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { IconClose } from './icons'
+import { useSharedLanguage } from '../lib/sharedLanguage'
 
 // Hoja modal con <dialog> nativo: atrapa el foco, Esc cierra y el resto queda inerte.
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const language = useSharedLanguage()
   const ref = useRef<HTMLDialogElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   useEffect(() => {
@@ -35,7 +37,7 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
         <>
           <div className="sheet-head">
             <h2>{title}</h2>
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={language === 'en' ? 'Close' : 'Cerrar'}>
               <IconClose />
             </button>
           </div>

@@ -8,6 +8,7 @@ export interface Me {
   timezone_automatic?: boolean
   mail_timezone?: string
   theme: Theme
+  language?: 'es' | 'en'
   created_at: string
   mfa: { totp: boolean; passkeys: number; recovery_remaining: number }
   step_up_valid: boolean

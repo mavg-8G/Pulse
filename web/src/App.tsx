@@ -15,6 +15,7 @@ import { Landing } from './pages/Landing'
 import { Movements } from './pages/Movements'
 import { Plan } from './pages/Plan'
 import { Shared } from './pages/Shared'
+import { useSharedLanguage } from './lib/sharedLanguage'
 
 const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })))
 const Accounts = lazy(() => import('./pages/Accounts').then((m) => ({ default: m.Accounts })))
@@ -22,6 +23,7 @@ const Categories = lazy(() => import('./pages/Categories').then((m) => ({ defaul
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 function Authenticated() {
+  const language = useSharedLanguage()
   const { data: me } = useMe()
   const qc = useQueryClient()
   const userId = me?.id
@@ -65,7 +67,7 @@ function Authenticated() {
   return (
     <AppShell>
       <StepUpHost />
-      <Suspense fallback={<div className="content-loading" role="status">Cargando vista…</div>}><Routes>
+      <Suspense fallback={<div className="content-loading" role="status">{language === 'en' ? 'Loading view…' : 'Cargando vista…'}</div>}><Routes>
         <Route path="/" element={<Home />} />
         <Route path="/movimientos" element={<Movements />} />
         <Route path="/plan" element={<Plan />} />
@@ -83,15 +85,17 @@ function Authenticated() {
 }
 
 export function App() {
+  const language = useSharedLanguage()
   const { state, userId, offline, refresh } = useAuth()
-  if (state === 'loading') return <p className="loading">Cargando…</p>
+  useEffect(() => { document.documentElement.lang = language }, [language])
+  if (state === 'loading') return <p className="loading">{language === 'en' ? 'Loading…' : 'Cargando…'}</p>
   if (state === 'mfa') return <VerifyPage />
   if (state === 'enroll') return <EnrollPage />
   if (state === 'none' && offline) return (
     <main className="loading">
-      <h1>Conéctate para desbloquear Pulse</h1>
-      <p>Necesitamos verificar tu sesión. Los cambios pendientes siguen cifrados en este dispositivo.</p>
-      <button className="btn" onClick={() => refresh()}>Reintentar conexión</button>
+      <h1>{language === 'en' ? 'Connect to unlock Pulse' : 'Conéctate para desbloquear Pulse'}</h1>
+      <p>{language === 'en' ? 'We need to verify your session. Pending changes remain encrypted on this device.' : 'Necesitamos verificar tu sesión. Los cambios pendientes siguen cifrados en este dispositivo.'}</p>
+      <button className="btn" onClick={() => refresh()}>{language === 'en' ? 'Retry connection' : 'Reintentar conexión'}</button>
     </main>
   )
   if (state === 'none')

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,12 +17,13 @@ import (
 )
 
 type Payload struct {
-	Title       string `json:"title"`
-	Body        string `json:"body"`
-	URL         string `json:"url"`
-	Tag         string `json:"tag"`
-	UserID      string `json:"user_id"`
-	PrivateBody string `json:"-"`
+	Title       string   `json:"title"`
+	Body        string   `json:"body"`
+	URL         string   `json:"url"`
+	Tag         string   `json:"tag"`
+	UserID      string   `json:"user_id"`
+	PrivateBody string   `json:"-"`
+	English     *Payload `json:"-"`
 }
 
 type Service struct {
@@ -148,6 +150,18 @@ func (s *Service) tickUser(ctx context.Context, u store.User) error {
 			}
 			continue
 		}
+		if d.Kind == "shared" {
+			allowed, err := s.Store.SharedPushAllowed(ctx, u.ID, strings.TrimPrefix(d.EventKey, "shared:"))
+			if err != nil {
+				return err
+			}
+			if !allowed {
+				if err := s.Store.CompletePush(ctx, u.ID, d.ID); err != nil {
+					return err
+				}
+				continue
+			}
+		}
 		raw, err := sl.OpenBytes("push.subscription", sub.Enc)
 		if err != nil {
 			return err
@@ -162,11 +176,17 @@ func (s *Service) tickUser(ctx context.Context, u store.User) error {
 		}
 		// Se evalúa la privacidad al enviar, incluso si cambió mientras estaba en cola.
 		var envelope struct {
-			Payload     Payload `json:"payload"`
-			PrivateBody string  `json:"private_body"`
+			Payload            Payload  `json:"payload"`
+			English            *Payload `json:"english_payload"`
+			PrivateBody        string   `json:"private_body"`
+			EnglishPrivateBody string   `json:"english_private_body"`
 		}
 		if err := json.Unmarshal(raw, &envelope); err != nil {
 			return err
+		}
+		if u.Language == "en" && envelope.English != nil {
+			envelope.Payload = *envelope.English
+			envelope.PrivateBody = envelope.EnglishPrivateBody
 		}
 		if !p.HideAmounts && envelope.PrivateBody != "" {
 			envelope.Payload.Body = envelope.PrivateBody
@@ -220,7 +240,15 @@ func (s *Service) queue(ctx context.Context, subs []store.PushSubscription, sl *
 		}
 		p.Tag = key
 		p.UserID = sub.UserID
-		raw, err := json.Marshal(map[string]any{"payload": p, "private_body": p.PrivateBody})
+		englishPrivate := ""
+		if p.English != nil {
+			translated := *p.English
+			translated.Tag = key
+			translated.UserID = sub.UserID
+			englishPrivate = translated.PrivateBody
+			p.English = &translated
+		}
+		raw, err := json.Marshal(map[string]any{"payload": p, "english_payload": p.English, "private_body": p.PrivateBody, "english_private_body": englishPrivate})
 		if err != nil {
 			return err
 		}
@@ -232,6 +260,20 @@ func (s *Service) queue(ctx context.Context, subs []store.PushSubscription, sl *
 }
 
 func (s *Service) schedule(ctx context.Context, u store.User, subs []store.PushSubscription, p store.NotificationPreferences, sl *crypto.Sealer, now time.Time) error {
+	events, err := s.Store.SharedPushEvents(ctx, u.ID, s.Store.Clock.Now().Add(-48*time.Hour))
+	if err != nil {
+		return err
+	}
+	for _, event := range events {
+		body := map[string]string{"invitation": "Tienes una invitación a un grupo compartido.", "expense": "Hay novedades en un gasto compartido.", "closure": "Se ha cerrado un periodo compartido.", "payment": "Se ha registrado un pago compartido."}[event.Kind]
+		if body == "" {
+			continue
+		}
+		english := map[string]string{"invitation": "You have an invitation to a shared group.", "expense": "A shared expense was updated.", "closure": "A shared period was closed.", "payment": "A shared payment was recorded."}[event.Kind]
+		if err := s.queue(ctx, subs, sl, "shared:"+event.ID, "shared", Payload{Title: "Gastos compartidos", Body: body, URL: "/compartidos", English: &Payload{Title: "Shared expenses", Body: english, URL: "/compartidos"}}, store.ParseTS(event.CreatedAt)); err != nil {
+			return err
+		}
+	}
 	// Escanea eventos recientes también tras reinicios; UNIQUE evita volver a enviarlos.
 	rows, err := s.Store.DB.QueryContext(ctx, `SELECT a.budget_id,a.month,a.threshold,a.spent_cents,a.created_at FROM budget_alerts a JOIN budgets b ON b.id=a.budget_id WHERE b.user_id=? AND a.created_at>=?`, u.ID, store.TS(s.Store.Clock.Now().Add(-48*time.Hour)))
 	if err != nil {
@@ -264,12 +306,13 @@ func (s *Service) schedule(ctx context.Context, u store.User, subs []store.PushS
 			continue
 		}
 		key := fmt.Sprintf("budget:%s:%s:%d", a.id, a.month, a.threshold)
-		payload := Payload{Title: "Aviso de presupuesto", Body: fmt.Sprintf("Alcanzaste el %d %% de un presupuesto. Revisa tu plan.", a.threshold), PrivateBody: fmt.Sprintf("Alcanzaste el %d %% de un presupuesto: %s gastados. Revisa tu plan.", a.threshold, usd(a.spent)), URL: "/plan"}
+		payload := Payload{Title: "Aviso de presupuesto", Body: fmt.Sprintf("Alcanzaste el %d %% de un presupuesto. Revisa tu plan.", a.threshold), PrivateBody: fmt.Sprintf("Alcanzaste el %d %% de un presupuesto: %s gastados. Revisa tu plan.", a.threshold, usd(a.spent)), URL: "/plan", English: &Payload{Title: "Budget alert", Body: fmt.Sprintf("You reached %d %% of a budget. Review your plan.", a.threshold), PrivateBody: fmt.Sprintf("You reached %d %% of a budget: %s spent. Review your plan.", a.threshold, usd(a.spent)), URL: "/plan"}}
 		if err := s.queue(ctx, subs, sl, key, "budget", payload, a.at); err != nil {
 			return err
 		}
 	}
 	securityText := map[string]string{"login_ok": "Nuevo inicio de sesión en tu cuenta.", "password_changed": "Se cambió tu contraseña.", "totp_enabled": "Se configuró una app de autenticación.", "totp_disabled": "Se quitó tu app de autenticación.", "passkey_added": "Se agregó una passkey.", "passkey_removed": "Se quitó una passkey.", "recovery_regenerated": "Se generaron nuevos códigos de recuperación.", "mfa_failed": "Hubo un intento de acceso con un segundo factor incorrecto.", "login_failed": "Hubo un intento de inicio de sesión fallido.", "session_revoked": "Se cerró una sesión a distancia.", "gmail_connected": "Se conectó una cuenta de Gmail a Pulse.", "gmail_disconnected": "Se desconectó Gmail de Pulse.", "gmail_broken": "Pulse perdió el acceso a tu Gmail. Vuelve a conectarlo en Ajustes.", "gemini_enabled": "Se activó la lectura con Gemini para correos no reconocidos."}
+	securityEnglish := map[string]string{"login_ok": "A new sign-in to your account occurred.", "password_changed": "Your password was changed.", "totp_enabled": "An authenticator app was set up.", "totp_disabled": "An authenticator app was removed.", "passkey_added": "A passkey was added.", "passkey_removed": "A passkey was removed.", "recovery_regenerated": "New recovery codes were generated.", "mfa_failed": "An incorrect second factor was used in a sign-in attempt.", "login_failed": "A sign-in attempt failed.", "session_revoked": "A session was signed out remotely.", "gmail_connected": "A Gmail account was connected to Pulse.", "gmail_disconnected": "Gmail was disconnected from Pulse.", "gmail_broken": "Pulse lost access to Gmail. Reconnect it in Settings.", "gemini_enabled": "Gemini reading was enabled for unrecognized emails."}
 	if p.Security {
 		rows, err := s.Store.DB.QueryContext(ctx, `SELECT id,event,created_at FROM audit_log WHERE user_id=? AND created_at>=?`, u.ID, store.TS(s.Store.Clock.Now().Add(-48*time.Hour)))
 		if err != nil {
@@ -301,7 +344,7 @@ func (s *Service) schedule(ctx context.Context, u store.User, subs []store.PushS
 						eligible = append(eligible, sub)
 					}
 				}
-				if err := s.queue(ctx, eligible, sl, fmt.Sprintf("security:%d", e.id), "security", Payload{Title: "Seguridad de Pulse", Body: body, URL: "/ajustes"}, store.ParseTS(e.ts)); err != nil {
+				if err := s.queue(ctx, eligible, sl, fmt.Sprintf("security:%d", e.id), "security", Payload{Title: "Seguridad de Pulse", Body: body, URL: "/ajustes", English: &Payload{Title: "Pulse security", Body: securityEnglish[e.name], URL: "/ajustes"}}, store.ParseTS(e.ts)); err != nil {
 					return err
 				}
 			}
@@ -339,7 +382,11 @@ func (s *Service) summary(ctx context.Context, u store.User, subs []store.PushSu
 		title = "Resumen mensual"
 	}
 	month := budget.MonthOf(from, from.Location())
-	return s.queue(ctx, subs, sl, kind+":"+period, kind, Payload{Title: title, Body: "Tu resumen de gastos está listo en Pulse.", PrivateBody: fmt.Sprintf("Gastos del período: %s. Consulta los movimientos en Pulse.", usd(total)), URL: "/movimientos?month=" + month}, time.Time{})
+	englishTitle := "Weekly summary"
+	if kind == "monthly" {
+		englishTitle = "Monthly summary"
+	}
+	return s.queue(ctx, subs, sl, kind+":"+period, kind, Payload{Title: title, Body: "Tu resumen de gastos está listo en Pulse.", PrivateBody: fmt.Sprintf("Gastos del período: %s. Consulta los movimientos en Pulse.", usd(total)), URL: "/movimientos?month=" + month, English: &Payload{Title: englishTitle, Body: "Your spending summary is ready in Pulse.", PrivateBody: fmt.Sprintf("Spending for the period: %s. View your activity in Pulse.", usd(total)), URL: "/movimientos?month=" + month}}, time.Time{})
 }
 
 func usd(c int64) string {
@@ -365,7 +412,7 @@ func (s *Service) Test(ctx context.Context, uid string) error {
 	if len(subs) == 0 {
 		return store.Conflict("Activa las notificaciones en un dispositivo primero.")
 	}
-	return s.queue(ctx, subs, sl, "test:"+auth.NewID(), "test", Payload{Title: "Pulse", Body: "Las notificaciones están activadas.", URL: "/ajustes"}, time.Time{})
+	return s.queue(ctx, subs, sl, "test:"+auth.NewID(), "test", Payload{Title: "Pulse", Body: "Las notificaciones están activadas.", URL: "/ajustes", English: &Payload{Title: "Pulse", Body: "Notifications are enabled.", URL: "/ajustes"}}, time.Time{})
 }
 
 // Imported avisa de un gasto que llegó por Gmail. Con "ocultar montos" el texto no dice cuánto ni dónde.
@@ -390,7 +437,14 @@ func (s *Service) Imported(ctx context.Context, uid, txID string, amountCents in
 	if !confirmed {
 		private += " Confírmalo en Movimientos."
 	}
-	return s.queue(ctx, subs, sl, "import:"+txID, "import", Payload{Title: title, Body: body, PrivateBody: private, URL: "/movimientos"}, time.Time{})
+	englishTitle, englishBody := "New expense to review", "Pulse detected a purchase in your email. Confirm it in Activity."
+	englishPrivate := fmt.Sprintf("%s at %s.", usd(amountCents), merchant)
+	if confirmed {
+		englishTitle, englishBody = "Expense recorded", "Pulse recorded a purchase from your email."
+	} else {
+		englishPrivate += " Confirm it in Activity."
+	}
+	return s.queue(ctx, subs, sl, "import:"+txID, "import", Payload{Title: title, Body: body, PrivateBody: private, URL: "/movimientos", English: &Payload{Title: englishTitle, Body: englishBody, PrivateBody: englishPrivate, URL: "/movimientos"}}, time.Time{})
 }
 
 // Notify encola un aviso para todos los dispositivos del usuario; key evita repetirlo.

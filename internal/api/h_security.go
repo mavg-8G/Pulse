@@ -18,7 +18,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, 200, map[string]any{
 		"id": id.user.ID, "email": id.user.Email, "role": id.user.Role, "timezone": id.user.Timezone,
 		"mail_timezone": id.user.MailTimezone, "timezone_automatic": id.user.TimezoneAutomatic,
-		"theme": id.user.Theme, "created_at": id.user.CreatedAt, "mfa": m, "step_up_valid": s.stepUpValid(id),
+		"theme": id.user.Theme, "language": id.user.Language, "created_at": id.user.CreatedAt, "mfa": m, "step_up_valid": s.stepUpValid(id),
 	})
 	return nil
 }
@@ -27,6 +27,7 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) error {
 	id := ident(r)
 	var in struct {
 		Theme             *string `json:"theme"`
+		Language          *string `json:"language"`
 		Timezone          *string `json:"timezone"`
 		MailTimezone      *string `json:"mail_timezone"`
 		BrowserTimezone   *string `json:"browser_timezone"`
@@ -38,6 +39,9 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) error {
 	if in.Theme != nil && *in.Theme != "system" && *in.Theme != "light" && *in.Theme != "dark" {
 		return badRequest("Tema inválido.")
 	}
+	if in.Language != nil && *in.Language != "es" && *in.Language != "en" {
+		return badRequest("Idioma inválido.")
+	}
 	if in.Timezone != nil && !s.validMailTimezone(*in.Timezone) {
 		return badRequest("Zona horaria inválida.")
 	}
@@ -48,7 +52,7 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) error {
 		return badRequest("Zona horaria del navegador inválida.")
 	}
 	if err := s.store.UpdatePrefs(r.Context(), id.user.ID, store.UserPreferences{
-		Theme: in.Theme, Timezone: in.Timezone, MailTimezone: in.MailTimezone,
+		Theme: in.Theme, Language: in.Language, Timezone: in.Timezone, MailTimezone: in.MailTimezone,
 		BrowserTimezone: in.BrowserTimezone, TimezoneAutomatic: in.TimezoneAutomatic,
 	}); err != nil {
 		return err

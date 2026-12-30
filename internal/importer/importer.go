@@ -271,6 +271,8 @@ var builtin = []struct {
 	{[]string{"de prati", "etafashion", "rm", "amazon", "aliexpress", "shein", "temu", "mercadolibre", "kywi", "sukasa", "pycca"}, "Compras"},
 }
 
+var builtinEnglishCategories = map[string]string{"Comida": "Food", "Transporte": "Transport", "Suscripciones": "Subscriptions", "Salud": "Health", "Servicios": "Utilities", "Ocio": "Leisure", "Compras": "Shopping"}
+
 func containsKey(merchantKey, key string) bool {
 	return merchantKey == key || strings.HasPrefix(merchantKey, key+" ") || strings.HasSuffix(merchantKey, " "+key) || strings.Contains(merchantKey, " "+key+" ")
 }
@@ -307,9 +309,11 @@ func (im *Importer) category(ctx context.Context, userID string, sl *crypto.Seal
 	for _, b := range builtin {
 		for _, k := range b.keys {
 			if containsKey(key, k) {
-				for i := range cats {
-					if cats[i].ParentID == "" && mailparse.Fold(cats[i].Name) == mailparse.Fold(b.category) {
-						return &cats[i], "builtin", nil
+				for _, name := range []string{b.category, builtinEnglishCategories[b.category]} {
+					for i := range cats {
+						if cats[i].ParentID == "" && name != "" && mailparse.Fold(cats[i].Name) == mailparse.Fold(name) {
+							return &cats[i], "builtin", nil
+						}
 					}
 				}
 			}

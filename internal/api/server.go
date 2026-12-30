@@ -152,6 +152,10 @@ func (s *Server) Handler() http.Handler {
 
 	// Shared ledgers are separate from personal finances.
 	mux.HandleFunc("GET /api/shared", s.full(s.sharedGroups))
+	mux.HandleFunc("GET /api/shared-alerts", s.full(s.sharedAlerts))
+	mux.HandleFunc("POST /api/shared-alerts/{alert}/read", s.full(s.readSharedAlert))
+	mux.HandleFunc("GET /api/shared-alert-preferences", s.full(s.getSharedAlertPreferences))
+	mux.HandleFunc("PUT /api/shared-alert-preferences", s.full(s.putSharedAlertPreferences))
 	mux.HandleFunc("POST /api/shared", s.full(s.createSharedGroup))
 	mux.HandleFunc("POST /api/shared/{group}/invite", s.full(s.inviteShared))
 	mux.HandleFunc("POST /api/shared/{group}/accept", s.full(s.acceptShared))
@@ -160,6 +164,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/shared/{group}/members", s.full(s.sharedMembers))
 	mux.HandleFunc("GET /api/shared/{group}/expenses", s.full(s.sharedExpenses))
 	mux.HandleFunc("POST /api/shared/{group}/expenses", s.full(s.addSharedExpense))
+	mux.HandleFunc("PUT /api/shared/{group}/expenses/{expense}", s.full(s.updateSharedExpense))
+	mux.HandleFunc("DELETE /api/shared/{group}/expenses/{expense}", s.full(s.deleteSharedExpense))
+	mux.HandleFunc("GET /api/shared/{group}/changes", s.full(s.sharedExpenseChanges))
 	mux.HandleFunc("GET /api/shared/{group}/summary", s.full(s.sharedSummary))
 	mux.HandleFunc("GET /api/shared/{group}/closures", s.full(s.sharedClosures))
 	mux.HandleFunc("POST /api/shared/{group}/closures", s.full(s.closeShared))

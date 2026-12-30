@@ -5,11 +5,13 @@ import type { GmailServerConfig } from '../lib/types'
 import { useConfirm } from './Confirm'
 import { useToast } from './Toast'
 import { QueryFeedback } from './QueryFeedback'
+import { useText } from '../lib/i18n'
 
 const empty = { client_id: '', client_secret: '', pubsub_topic: '', pubsub_sa: '', gemini_key: '' }
 
 /** Credenciales de Google del servidor (solo admin). Se aplican sin reiniciar Pulse. */
 export function GmailServerSettings() {
+  const t = useText()
   const ask = useConfirm()
   const qc = useQueryClient()
   const toast = useToast()
@@ -42,12 +44,12 @@ export function GmailServerSettings() {
 
   const save = (e: FormEvent) => {
     e.preventDefault()
-    run(() => api('PUT', '/api/admin/gmail', f), 'Credenciales de Google guardadas')
+    run(() => api('PUT', '/api/admin/gmail', f), t('Credenciales de Google guardadas', 'Google credentials saved'))
   }
-  const removeGemini = () => run(() => api('PUT', '/api/admin/gmail', { ...f, gemini_key: '-' }), 'Clave de Gemini quitada')
+  const removeGemini = () => run(() => api('PUT', '/api/admin/gmail', { ...f, gemini_key: '-' }), t('Clave de Gemini quitada', 'Gemini key removed'))
   const clear = async () => {
-    if (!(await ask({ title: '¿Borrar las credenciales de Google?', body: 'Pulse dejará de leer Gmail para todos hasta que vuelvas a configurarlas (salvo que el servidor tenga variables de entorno).', confirm: 'Borrar credenciales', danger: true }))) return
-    run(() => del('/api/admin/gmail'), 'Credenciales borradas')
+    if (!(await ask({ title: t('¿Borrar las credenciales de Google?', 'Delete Google credentials?'), body: t('Pulse dejará de leer Gmail para todos hasta que vuelvas a configurarlas (salvo que el servidor tenga variables de entorno).', 'Pulse will stop reading Gmail for everyone until you configure the credentials again, unless the server has environment variables.'), confirm: t('Borrar credenciales', 'Delete credentials'), danger: true }))) return
+    run(() => del('/api/admin/gmail'), t('Credenciales borradas', 'Credentials deleted'))
   }
 
   if (!c) return cfg.error ? <QueryFeedback error={cfg.error} retry={cfg.refetch} /> : null
@@ -55,53 +57,53 @@ export function GmailServerSettings() {
 
   return (
     <details className="more" style={{ marginTop: 12 }} open={!c.source}>
-      <summary>Configuración del servidor (admin)</summary>
-      <form className="stack" onSubmit={save} style={{ marginTop: 10 }} aria-label="Credenciales de Google">
+      <summary>{t('Configuración del servidor (admin)', 'Server configuration (admin)')}</summary>
+      <form className="stack" onSubmit={save} style={{ marginTop: 10 }} aria-label={t('Credenciales de Google', 'Google credentials')}>
         <p className="hint">
           {c.source === 'env'
-            ? 'Ahora se usan las variables de entorno del servidor. Lo que guardes aquí tiene prioridad.'
+            ? t('Ahora se usan las variables de entorno del servidor. Lo que guardes aquí tiene prioridad.', 'Server environment variables are currently in use. Credentials saved here take priority.')
             : c.source === 'ajustes'
-              ? 'Pulse usa las credenciales guardadas aquí, cifradas con la clave maestra.'
-              : 'Crea en Google Cloud un ID de cliente de OAuth (Aplicación web) con la Gmail API habilitada y pega aquí sus datos.'}
+              ? t('Pulse usa las credenciales guardadas aquí, cifradas con la clave maestra.', 'Pulse uses credentials saved here, encrypted with the master key.')
+              : t('Crea en Google Cloud un ID de cliente de OAuth (Aplicación web) con la Gmail API habilitada y pega aquí sus datos.', 'Create an OAuth client ID (Web application) in Google Cloud with the Gmail API enabled and paste its details here.')}
         </p>
         <p className="small">
-          URI de redireccionamiento autorizado: <code data-testid="gmail-redirect-uri">{c.redirect_uri}</code>
+          {t('URI de redireccionamiento autorizado:', 'Authorized redirect URI:')} <code data-testid="gmail-redirect-uri">{c.redirect_uri}</code>
         </p>
         <label className="field">
-          <span>ID de cliente</span>
+          <span>{t('ID de cliente', 'Client ID')}</span>
           <input className="input" required autoComplete="off" spellCheck={false} autoCapitalize="none" placeholder="1234-abc.apps.googleusercontent.com…" value={f.client_id} onChange={set('client_id')} />
         </label>
         <label className="field">
-          <span>Secreto del cliente</span>
+          <span>{t('Secreto del cliente', 'Client secret')}</span>
           <input className="input" type="password" autoComplete="off" spellCheck={false} required={!c.client_secret_set || changedClient}
-            placeholder={c.client_secret_set && !changedClient ? 'Guardado; déjalo vacío para conservarlo' : 'GOCSPX-…'} value={f.client_secret} onChange={set('client_secret')} />
+            placeholder={c.client_secret_set && !changedClient ? t('Guardado; déjalo vacío para conservarlo', 'Saved; leave empty to keep it') : 'GOCSPX-…'} value={f.client_secret} onChange={set('client_secret')} />
         </label>
         <details className="more">
-          <summary>Tiempo real con Pub/Sub (opcional)</summary>
-          <p className="small faint">Suscripción push al endpoint <code>{c.webhook_url}</code> con autenticación y audiencia <code>{c.audience}</code>.</p>
+          <summary>{t('Tiempo real con Pub/Sub (opcional)', 'Real time with Pub/Sub (optional)')}</summary>
+          <p className="small faint">{t('Suscripción push al endpoint', 'Push subscription to endpoint')} <code>{c.webhook_url}</code> {t('con autenticación y audiencia', 'with authentication and audience')} <code>{c.audience}</code>.</p>
           <label className="field">
-            <span>Tema</span>
+            <span>{t('Tema', 'Topic')}</span>
             <input className="input" autoComplete="off" spellCheck={false} autoCapitalize="none" placeholder="projects/mi-proyecto/topics/gmail-pulse…" value={f.pubsub_topic} onChange={set('pubsub_topic')} />
           </label>
           <label className="field">
-            <span>Cuenta de servicio que firma los avisos</span>
+            <span>{t('Cuenta de servicio que firma los avisos', 'Service account that signs notifications')}</span>
             <input className="input" autoComplete="off" spellCheck={false} autoCapitalize="none" placeholder="pubsub-push@mi-proyecto.iam.gserviceaccount.com…" value={f.pubsub_sa} onChange={set('pubsub_sa')} />
           </label>
         </details>
         <details className="more">
-          <summary>Gemini para plantillas nuevas (opcional)</summary>
+          <summary>{t('Gemini para plantillas nuevas (opcional)', 'Gemini for new templates (optional)')}</summary>
           <label className="field">
-            <span>Clave de API de Gemini</span>
+            <span>{t('Clave de API de Gemini', 'Gemini API key')}</span>
             <input className="input" type="password" autoComplete="off" spellCheck={false}
-              placeholder={c.gemini_key_set ? 'Guardada; déjala vacía para conservarla' : 'AIza…'} value={f.gemini_key} onChange={set('gemini_key')} />
+              placeholder={c.gemini_key_set ? t('Guardada; déjala vacía para conservarla', 'Saved; leave empty to keep it') : 'AIza…'} value={f.gemini_key} onChange={set('gemini_key')} />
           </label>
-          {c.gemini_key_set && <button type="button" className="btn btn-sm" disabled={busy} onClick={removeGemini}>Quitar clave de Gemini</button>}
+          {c.gemini_key_set && <button type="button" className="btn btn-sm" disabled={busy} onClick={removeGemini}>{t('Quitar clave de Gemini', 'Remove Gemini key')}</button>}
         </details>
-        {changedClient && <p className="hint">Con otro ID de cliente, cada persona tendrá que volver a conectar su Gmail.</p>}
+        {changedClient && <p className="hint">{t('Con otro ID de cliente, cada persona tendrá que volver a conectar su Gmail.', 'With a different client ID, everyone will need to reconnect Gmail.')}</p>}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row-actions">
-          <button className="btn btn-primary" disabled={busy}>Guardar credenciales</button>
-          {c.source === 'ajustes' && <button type="button" className="btn btn-danger" disabled={busy} onClick={clear}>Borrar</button>}
+          <button className="btn btn-primary" disabled={busy}>{t('Guardar credenciales', 'Save credentials')}</button>
+          {c.source === 'ajustes' && <button type="button" className="btn btn-danger" disabled={busy} onClick={clear}>{t('Borrar', 'Delete')}</button>}
         </div>
       </form>
     </details>

@@ -60,7 +60,7 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) error {
 		writeJSON(w, 200, map[string]any{"state": "none"})
 		return nil
 	}
-	resp := map[string]any{"state": id.sess.State, "email": id.user.Email}
+	resp := map[string]any{"state": id.sess.State, "email": id.user.Email, "language": id.user.Language}
 	if id.sess.State == "mfa" {
 		if resp["methods"], err = s.methods(r.Context(), id.user.ID); err != nil {
 			return err
@@ -76,17 +76,26 @@ var defaultCategories = []struct{ name, color, icon string }{
 	{"Suscripciones", "#00b4d8", "🔁"}, {"Compras", "#f4a261", "🛍️"}, {"Educación", "#43aa8b", "📚"},
 }
 
-func (s *Server) seedUser(userID string) func(ctx context.Context, tx *sql.Tx) error {
+func (s *Server) seedUser(userID, language string) func(ctx context.Context, tx *sql.Tx) error {
 	return func(ctx context.Context, tx *sql.Tx) error {
+		names := map[string]string{"Comida": "Food", "Transporte": "Transport", "Hogar": "Home", "Servicios": "Utilities", "Salud": "Health", "Ocio": "Leisure", "Suscripciones": "Subscriptions", "Compras": "Shopping", "Educación": "Education"}
 		for _, c := range defaultCategories {
-			if err := s.store.CreateCategoryTx(ctx, tx, userID, &store.Category{ID: auth.NewID(), Name: c.name, Color: c.color, Icon: c.icon}); err != nil {
+			name := c.name
+			if language == "en" {
+				name = names[name]
+			}
+			if err := s.store.CreateCategoryTx(ctx, tx, userID, &store.Category{ID: auth.NewID(), Name: name, Color: c.color, Icon: c.icon}); err != nil {
 				return err
 			}
 		}
-		if err := s.store.CreateCategoryTx(ctx, tx, userID, &store.Category{ID: auth.NewID(), Name: "Otros", Color: "#78909c", Icon: "📦", IsSystem: true}); err != nil {
+		other, cash := "Otros", "Efectivo"
+		if language == "en" {
+			other, cash = "Other", "Cash"
+		}
+		if err := s.store.CreateCategoryTx(ctx, tx, userID, &store.Category{ID: auth.NewID(), Name: other, Color: "#78909c", Icon: "📦", IsSystem: true}); err != nil {
 			return err
 		}
-		return s.store.CreateAccountTx(ctx, tx, userID, &store.Account{ID: auth.NewID(), Name: "Efectivo", Type: "cash", Currency: "USD", Color: "#43aa8b", Icon: "💵"})
+		return s.store.CreateAccountTx(ctx, tx, userID, &store.Account{ID: auth.NewID(), Name: cash, Type: "cash", Currency: "USD", Color: "#43aa8b", Icon: "💵"})
 	}
 }
 
@@ -105,9 +114,13 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 		Password   string `json:"password"`
 		InviteCode string `json:"invite_code"`
 		Timezone   string `json:"timezone"`
+		Language   string `json:"language"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return err
+	}
+	if in.Language != "" && in.Language != "es" && in.Language != "en" {
+		return badRequest("Idioma inválido.")
 	}
 	email, err := normEmail(in.Email)
 	if err != nil {
@@ -129,8 +142,8 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	uid := auth.NewID()
-	u := &store.User{ID: uid, Email: email, PasswordHash: hash, DEKEnc: s.keys.NewDEK(uid), Timezone: tz, CreatedAt: s.clock.Now()}
-	err = s.store.RegisterWithInvite(r.Context(), store.NewUserInput{User: u, CodeHash: s.keys.Lookup("invite", []byte(code)), Setup: s.seedUser(uid)})
+	u := &store.User{ID: uid, Email: email, PasswordHash: hash, DEKEnc: s.keys.NewDEK(uid), Timezone: tz, Language: in.Language, CreatedAt: s.clock.Now()}
+	err = s.store.RegisterWithInvite(r.Context(), store.NewUserInput{User: u, CodeHash: s.keys.Lookup("invite", []byte(code)), Setup: s.seedUser(uid, in.Language)})
 	if errors.Is(err, store.ErrConflict) {
 		s.audit(r, "", "register_failed", nil)
 		return errRegister // mismo mensaje para invitación inválida y email existente

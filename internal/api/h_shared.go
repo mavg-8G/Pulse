@@ -17,6 +17,50 @@ func (s *Server) sharedGroups(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, 200, gs)
 	return nil
 }
+
+func (s *Server) sharedAlerts(w http.ResponseWriter, r *http.Request) error {
+	alerts, err := s.store.SharedAlerts(r.Context(), ident(r).user.ID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, alerts)
+	return nil
+}
+func (s *Server) readSharedAlert(w http.ResponseWriter, r *http.Request) error {
+	if err := s.store.MarkSharedAlertRead(r.Context(), ident(r).user.ID, r.PathValue("alert")); err != nil {
+		return err
+	}
+	writeJSON(w, 204, nil)
+	return nil
+}
+func (s *Server) getSharedAlertPreferences(w http.ResponseWriter, r *http.Request) error {
+	p, err := s.store.SharedAlertPreferences(r.Context(), ident(r).user.ID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, p)
+	return nil
+}
+func (s *Server) putSharedAlertPreferences(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Invitations *bool `json:"invitations"`
+		Expenses    *bool `json:"expenses"`
+		Closures    *bool `json:"closures"`
+		Payments    *bool `json:"payments"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return err
+	}
+	if in.Invitations == nil || in.Expenses == nil || in.Closures == nil || in.Payments == nil {
+		return badRequest("Selecciona todas las preferencias.")
+	}
+	p := store.SharedAlertPreferences{Invitations: *in.Invitations, Expenses: *in.Expenses, Closures: *in.Closures, Payments: *in.Payments}
+	if err := s.store.SetSharedAlertPreferences(r.Context(), ident(r).user.ID, p); err != nil {
+		return err
+	}
+	writeJSON(w, 204, nil)
+	return nil
+}
 func (s *Server) createSharedGroup(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Name     string `json:"name"`
@@ -124,6 +168,70 @@ func (s *Server) sharedExpenses(w http.ResponseWriter, r *http.Request) error {
 		out = append(out, result{e, desc})
 	}
 	writeJSON(w, 200, out)
+	return nil
+}
+
+func (s *Server) updateSharedExpense(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		PayerID     string `json:"payer_id"`
+		AmountCents int64  `json:"amount_cents"`
+		Date        string `json:"date"`
+		Category    string `json:"category"`
+		Description string `json:"description"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return err
+	}
+	category, err := cleanText(in.Category, 60, "La categoría")
+	if err != nil {
+		return err
+	}
+	description, err := cleanText(in.Description, 500, "La descripción")
+	if err != nil {
+		return err
+	}
+	if description == "" {
+		return badRequest("Añade una descripción.")
+	}
+	group, id, user := r.PathValue("group"), r.PathValue("expense"), ident(r).user.ID
+	owner, previous, err := s.store.SharedExpenseOwner(r.Context(), group, user, id)
+	if err != nil {
+		return err
+	}
+	u, err := s.store.User(r.Context(), owner)
+	if err != nil {
+		return err
+	}
+	seal, err := s.keys.Sealer(u.ID, u.DEKEnc)
+	if err != nil {
+		return err
+	}
+	oldDescription, err := seal.OpenRecord(id, "shared.description", previous)
+	if err != nil {
+		return err
+	}
+	e := store.SharedExpense{ID: id, GroupID: group, CreatedBy: owner, PayerID: in.PayerID, AmountCents: in.AmountCents, Date: in.Date, Category: category, DescriptionEnc: seal.SealRecord(id, "shared.description", description)}
+	if err := s.store.ChangeSharedExpense(r.Context(), group, user, id, &e, previous, oldDescription != description); err != nil {
+		return err
+	}
+	writeJSON(w, 204, nil)
+	return nil
+}
+
+func (s *Server) deleteSharedExpense(w http.ResponseWriter, r *http.Request) error {
+	if err := s.store.ChangeSharedExpense(r.Context(), r.PathValue("group"), ident(r).user.ID, r.PathValue("expense"), nil, nil, false); err != nil {
+		return err
+	}
+	writeJSON(w, 204, nil)
+	return nil
+}
+
+func (s *Server) sharedExpenseChanges(w http.ResponseWriter, r *http.Request) error {
+	changes, err := s.store.SharedExpenseChanges(r.Context(), r.PathValue("group"), ident(r).user.ID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, changes)
 	return nil
 }
 func (s *Server) sharedSummary(w http.ResponseWriter, r *http.Request) error {

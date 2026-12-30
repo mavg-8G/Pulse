@@ -1,14 +1,23 @@
-const fmt = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 })
-const fmtShort = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+import { getLanguage } from './sharedLanguage'
+
+const formats = {
+  es: new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }),
+  en: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }),
+}
+const shortFormats = {
+  es: new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
+  en: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
+}
 
 /** 1768 → "$17,68" (formato ecuatoriano). */
 export function money(cents: number, currency = 'USD'): string {
-  if (currency === 'USD') return fmt.format(cents / 100)
-  return new Intl.NumberFormat('es-EC', { style: 'currency', currency, minimumFractionDigits: 2 }).format(cents / 100)
+  const language = getLanguage()
+  if (currency === 'USD') return formats[language].format(cents / 100)
+  return new Intl.NumberFormat(language === 'en' ? 'en-US' : 'es-EC', { style: 'currency', currency, minimumFractionDigits: 2 }).format(cents / 100)
 }
 
 export function moneyShort(cents: number): string {
-  return fmtShort.format(Math.round(cents / 100))
+  return shortFormats[getLanguage()].format(Math.round(cents / 100))
 }
 
 export const MAX_CENTS = 100_000_000
@@ -58,5 +67,6 @@ export function parseAmount(input: string): number | null {
 
 /** Centavos → texto editable "17,68". */
 export function centsToInput(cents: number): string {
-  return (cents / 100).toFixed(2).replace('.', ',')
+  const text = (cents / 100).toFixed(2)
+  return getLanguage() === 'en' ? text : text.replace('.', ',')
 }

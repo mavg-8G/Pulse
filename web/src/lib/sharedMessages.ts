@@ -22,6 +22,8 @@ export function sharedErrorMessage(error: unknown, language: SharedLanguage): st
       ['No se puede calcular el periodo', 'This period cannot be calculated from the recorded membership dates. Review the expense dates and membership history.'],
       ['último miembro debe', 'The last member must close open expenses and record outstanding payments before leaving.'],
       ['aportaciones cambiaron', 'Contributions changed. Refresh and review the summary before closing.'],
+      ['gasto cambió', 'This expense changed. Refresh and try again.'],
+      ['Gasto inválido', 'Check the expense date, amount and category.'],
       ['se solapa', 'Select the exact dates of a closed period or a period that has not been closed.'],
       ['periodo ya está cerrado', 'This period is already closed.'],
       ['ya pertenece al grupo', 'This person is already a member or has an invitation.'],

@@ -84,6 +84,7 @@ describe('shared expenses', () => {
   it('switches errors, dates and dollar formatting between Spanish and English', async () => {
     setSharedLanguage('en')
     vi.mocked(api).mockImplementation(async (_method, path) => {
+      if (path === '/api/me') return undefined as never
       if (path === '/api/shared') return [{ id: 'g', name: 'Home', currency: 'USD', status: 'accepted', created_by: 'a' }] as never
       if (path.includes('/members')) return [{ user_id: 'a', email: 'a@example.com', status: 'accepted', periods: [{ start: '2026-01-01', end: '' }] }] as never
       if (path.includes('/expenses')) return [{ id: 'e', payer_id: 'a', amount_cents: 1250, date: '2026-01-02', category: 'Food', description: 'Groceries' }] as never
@@ -95,11 +96,11 @@ describe('shared expenses', () => {
     expect(screen.getByRole('heading', { name: 'Shared expenses' })).toBeTruthy()
     await screen.findByRole('option', { name: 'Home (USD)' })
     fireEvent.change(screen.getByLabelText('Group'), { target: { value: 'g' } })
-    expect(await screen.findByText(/\$12\.50/)).toBeTruthy()
+    expect((await screen.findAllByText(/\$12\.50/)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/Select the exact dates of a closed period/)).toBeTruthy()
     expect(document.querySelector('time[datetime="2026-01-02"]')?.textContent).toBe(sharedDate('2026-01-02', 'en'))
     fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'es' } })
-    expect(screen.getByRole('heading', { name: 'Gastos compartidos' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Gastos compartidos' })).toBeTruthy()
     expect(screen.getByText('El periodo se solapa con un cierre.')).toBeTruthy()
     expect(document.querySelector('time[datetime="2026-01-02"]')?.textContent).toBe(sharedDate('2026-01-02', 'es'))
   })
@@ -136,7 +137,7 @@ describe('shared expenses', () => {
     await screen.findByRole('option', { name: 'Home (EUR)' })
     fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'g' } })
     expect((await screen.findByRole('alert')).textContent).toContain('No se pudieron cargar los gastos.')
-    expect(await screen.findByText('a@example.com', { exact: false })).toBeTruthy()
+    expect((await screen.findAllByText('a@example.com', { exact: false })).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar grupo' }))
     expect(await screen.findByText(/Actualizado/)).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
@@ -164,5 +165,28 @@ describe('shared expenses', () => {
     fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'g2' } })
     await waitFor(() => expect(signals.every(signal => signal.aborted)).toBe(true))
     expect(screen.getByRole<HTMLOptionElement>('option', { name: 'Second (USD)' }).selected).toBe(true)
+  })
+  it('filters expenses and submits edits without changing their group', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() })
+    vi.mocked(api).mockImplementation(async (method, path, body) => {
+      if (path === '/api/shared') return [{ id: 'g', name: 'Home', currency: 'EUR', status: 'accepted', created_by: 'a' }] as never
+      if (path.includes('/members')) return [{ user_id: 'a', email: 'a@example.com', status: 'accepted', periods: [{ start: '2026-01-01', end: '' }] }, { user_id: 'b', email: 'b@example.com', status: 'accepted', periods: [{ start: '2026-01-01', end: '' }] }] as never
+      if (method === 'PUT' && path.includes('/expenses/')) { expect(body).toMatchObject({ description: 'Updated', amount_cents: 500 }); return undefined as never }
+      if (path.includes('/expenses')) return [{ id: 'e', payer_id: 'a', amount_cents: 500, date: '2026-01-02', category: 'Food', description: 'Groceries' }] as never
+      if (path.includes('/summary')) return { contributions: [], payments: [], cohorts: [] } as never
+      if (path.includes('/closures')) return { closures: [], payments: [], contributions: [] } as never
+      throw new Error('Unexpected request: ' + path)
+    })
+    render(<Shared />)
+    await screen.findByRole('option', { name: 'Home (EUR)' })
+    fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'g' } })
+    await screen.findByText('Groceries')
+    fireEvent.change(screen.getByLabelText('Persona'), { target: { value: 'b' } })
+    expect(screen.queryByText('Groceries')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Persona'), { target: { value: '' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }))
+    fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Updated' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(vi.mocked(api).mock.calls.some(([method,path]) => method === 'PUT' && path === '/api/shared/g/expenses/e')).toBe(true))
   })
 })

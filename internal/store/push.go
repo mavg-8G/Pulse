@@ -101,9 +101,9 @@ func (s *Store) DeletePushSubscription(ctx context.Context, uid, id string) erro
 }
 
 type PushDelivery struct {
-	ID, UserID, SubscriptionID, Kind string
-	Enc                              []byte
-	Attempts                         int
+	ID, UserID, SubscriptionID, Kind, EventKey string
+	Enc                                        []byte
+	Attempts                                   int
 }
 
 func (s *Store) QueuePush(ctx context.Context, p PushSubscription, id, key, kind string, enc []byte) error {
@@ -112,7 +112,7 @@ func (s *Store) QueuePush(ctx context.Context, p PushSubscription, id, key, kind
 }
 
 func (s *Store) DuePush(ctx context.Context, uid string) ([]PushDelivery, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id,subscription_id,kind,payload_enc,attempts FROM push_deliveries WHERE user_id=? AND completed_at IS NULL AND next_attempt_at<=? AND expires_at>? ORDER BY next_attempt_at,id LIMIT 100`, uid, s.now(), s.now())
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,subscription_id,kind,event_key,payload_enc,attempts FROM push_deliveries WHERE user_id=? AND completed_at IS NULL AND next_attempt_at<=? AND expires_at>? ORDER BY next_attempt_at,id LIMIT 100`, uid, s.now(), s.now())
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (s *Store) DuePush(ctx context.Context, uid string) ([]PushDelivery, error)
 	out := []PushDelivery{}
 	for rows.Next() {
 		d := PushDelivery{UserID: uid}
-		if err := rows.Scan(&d.ID, &d.SubscriptionID, &d.Kind, &d.Enc, &d.Attempts); err != nil {
+		if err := rows.Scan(&d.ID, &d.SubscriptionID, &d.Kind, &d.EventKey, &d.Enc, &d.Attempts); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

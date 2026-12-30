@@ -1,3 +1,5 @@
+import { getLanguage } from './sharedLanguage'
+
 // Cliente HTTP. Toda petición va al mismo origen con la cookie de sesión (HttpOnly):
 // el frontend nunca ve ni guarda tokens.
 
@@ -111,6 +113,18 @@ export const patch = <T>(path: string, body: unknown) => api<T>('PATCH', path, b
 export const del = <T = void>(path: string) => api<T>('DELETE', path)
 
 export function errorMessage(e: unknown): string {
+  if (getLanguage() === 'en') {
+    if (e instanceof ApiError) {
+      if (e.code === 'step_up_cancelled') return 'Confirmation was cancelled. Your changes are still here.'
+      if (e.status === 0) return 'Connection failed. Check your internet connection and try again.'
+      if (e.status === 401 && ['unauthorized', 'mfa_required', 'enrollment_required'].includes(e.code)) return 'Your session expired. Sign in again to continue.'
+      if (e.status === 409) return 'This record changed on another device. Review the current version before saving again.'
+      if (e.status === 429) return 'Please wait a moment before trying again.'
+      if (e.status >= 500) return 'The operation could not be completed. Try again in a moment.'
+      return 'Please check the information you entered and try again.'
+    }
+    return 'The operation could not be completed. Try again.'
+  }
   if (e instanceof ApiError) {
     if (e.code === 'step_up_cancelled') return e.message
     if (e.status === 0) return 'Sin conexión. Revisa tu internet e inténtalo de nuevo.'

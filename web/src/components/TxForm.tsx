@@ -13,8 +13,11 @@ import { financeKeys, useAccounts, useCategories, useMe } from '../lib/queries'
 import type { Transaction } from '../lib/types'
 import { useToast } from './Toast'
 import { finePointer } from '../lib/device'
+import { useSharedLanguage } from '../lib/sharedLanguage'
 
 export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace }: { tx?: Transaction; onDone: () => void; defaultAccountId?: string; onStateChange?: (s: { dirty: boolean; busy: boolean }) => void; onReplace?: (tx: Transaction) => void }) {
+  const language = useSharedLanguage()
+  const t = (es: string, en: string) => language === 'en' ? en : es
   const ask = useConfirm()
   const { data: me } = useMe()
   const profileZone = me?.timezone ?? 'America/Guayaquil'
@@ -100,11 +103,11 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
       if (request !== locationRequest.current || lock.current) return
       setTimezone(zone)
       if (!dateTouched.current) setWhen(toLocalInput(new Date().toISOString(), zone))
-      setLocationMessage(`Zona detectada: ${zone.replaceAll('_', ' ')}.`)
+      setLocationMessage(`${t('Zona detectada','Time zone detected')}: ${zone.replaceAll('_', ' ')}.`)
     } catch (error) {
       if (request === locationRequest.current && !lock.current) {
         const message = error instanceof Error ? error.message : 'No se pudo detectar la zona horaria.'
-        setLocationMessage(`${message} Puedes elegir la zona manualmente.`)
+        setLocationMessage(language === 'en' ? 'The time zone could not be detected. You can choose it manually.' : `${message} Puedes elegir la zona manualmente.`)
       }
     } finally {
       if (request === locationRequest.current) setLocating(false)
@@ -120,17 +123,17 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
       setFieldError(field); setError(message); confirmRef.current = false
       form.current?.querySelector<HTMLElement>(`[data-field="${field}"]`)?.focus()
     }
-    if (cents === null) return invalid('amount', 'Escribe un monto válido, por ejemplo 17,68.')
-    if (!categoryId) return invalid('category', 'Elige una categoría.')
-    if (!effectiveAccount) return invalid('account', 'Primero crea una cuenta en Ajustes → Cuentas.')
-    if (!when || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when)) return invalid('when', 'Elige una fecha y hora válidas.')
+    if (cents === null) return invalid('amount', t('Escribe un monto válido, por ejemplo 17,68.','Enter a valid amount, for example 17.68.'))
+    if (!categoryId) return invalid('category', t('Elige una categoría.','Choose a category.'))
+    if (!effectiveAccount) return invalid('account', t('Primero crea una cuenta en Ajustes → Cuentas.','First create an account in Settings → Accounts.'))
+    if (!when || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when)) return invalid('when', t('Elige una fecha y hora válidas.','Choose a valid date and time.'))
     const sameTime = timezone === originalTime.timezone && when === toLocalInput(originalTime.iso, timezone)
     const occurredAt = sameTime ? originalTime.iso : localDateTimeISO(when, timezone)
-    if (!repeat && !occurredAt) return invalid('when', 'Esa hora no existe en la zona elegida. Elige otra hora.')
+    if (!repeat && !occurredAt) return invalid('when', t('Esa hora no existe en la zona elegida. Elige otra hora.','That time does not exist in the selected time zone. Choose another time.'))
     lock.current = true
     setBusy(true)
     const body = { amount_cents: cents, kind, category_id: categoryId, account_id: effectiveAccount, occurred_at: occurredAt, occurred_timezone: timezone, merchant, notes }
-    const label = `${merchant.trim() || categoryName || 'Gasto'} ${money(cents, currency)}`
+    const label = `${merchant.trim() || categoryName || t('Gasto','Expense')} ${money(cents, currency)}`
     const content = JSON.stringify({ body, repeat, learn, confirm: confirmRef.current })
     if (content !== operation.current.content) operation.current = { content, id: crypto.randomUUID(), entity: crypto.randomUUID() }
     try {
@@ -145,8 +148,8 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
       }
       financeKeys.forEach((k) => qc.invalidateQueries({ queryKey: k }))
       if (repeat) qc.invalidateQueries({ queryKey: ['recurring'] })
-      const what = confirmRef.current ? 'Gasto confirmado' : tx ? 'Gasto actualizado' : repeat ? 'Gasto fijo creado: se registrará cada mes' : 'Gasto guardado'
-      toast(result === 'queued' ? `${what} en este dispositivo: se enviará al volver la conexión` : what)
+      const what = confirmRef.current ? t('Gasto confirmado','Expense confirmed') : tx ? t('Gasto actualizado','Expense updated') : repeat ? t('Gasto fijo creado: se registrará cada mes','Recurring expense created: it will be recorded monthly') : t('Gasto guardado','Expense saved')
+      toast(result === 'queued' ? `${what}${t(' en este dispositivo: se enviará al volver la conexión',' on this device: it will be sent when you reconnect')}` : what)
       if (!tx) await putPreference('last-account', effectiveAccount).catch(() => {})
       onStateChange?.({ dirty: false, busy: false })
       onDone()
@@ -163,14 +166,14 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
   async function remove() {
     if (!tx || lock.current) return
     lock.current = true
-    if (!(await ask({ title: '¿Borrar este gasto?', body: `Se borrará ${tx.merchant || 'este gasto'} por ${money(tx.amount_cents, tx.currency)}. No se puede deshacer.`, confirm: 'Borrar gasto', danger: true }))) { lock.current = false; return }
+    if (!(await ask({ title: t('¿Borrar este gasto?','Delete this expense?'), body: t(`Se borrará ${tx.merchant || 'este gasto'} por ${money(tx.amount_cents, tx.currency)}. No se puede deshacer.`,`Delete ${tx.merchant || 'this expense'} for ${money(tx.amount_cents, tx.currency)}? This cannot be undone.`), confirm: t('Borrar gasto','Delete expense'), danger: true }))) { lock.current = false; return }
     setBusy(true)
     setError('')
     try {
-      const label = `${tx.merchant || categoryName || 'Gasto'} ${money(tx.amount_cents, tx.currency)}`
+      const label = `${tx.merchant || categoryName || t('Gasto','Expense')} ${money(tx.amount_cents, tx.currency)}`
       const result = await sendOrQueue({ kind: 'tx.delete', entity: tx.id, version: tx.version || undefined, base: { ...tx }, label }, deletion.current)
       financeKeys.forEach((k) => qc.invalidateQueries({ queryKey: k }))
-      toast(result === 'queued' ? 'Gasto borrado en este dispositivo: se enviará al volver la conexión' : 'Gasto borrado')
+      toast(result === 'queued' ? t('Gasto borrado en este dispositivo: se enviará al volver la conexión','Expense deleted on this device: it will be sent when you reconnect') : t('Gasto borrado','Expense deleted'))
       onStateChange?.({ dirty: false, busy: false }); onDone()
     } catch (err) {
       setError(errorMessage(err))
@@ -184,12 +187,12 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
       <label className="amount-input">
         <span aria-hidden="true">{currency === 'EUR' ? '€' : '$'}</span>
         <input
-          aria-label="Monto"
+          aria-label={t('Monto','Amount')}
           data-field="amount"
           aria-describedby={fieldError === 'amount' ? 'tx-amount-error' : undefined}
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0,00"
+          placeholder={language === 'en' ? '0.00' : '0,00'}
           autoFocus={!tx && finePointer()}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -197,13 +200,13 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
         />
       </label>
       {fieldError === 'amount' && <p id="tx-amount-error" className="error" role="alert">{error}</p>}
-      {fee > 0 && <p className="small muted">Comisión informada por el banco: {money(fee)} USD. Se muestra aparte del importe del consumo.</p>}
-      <div className="seg" role="group" aria-label="Tipo">
-        <button type="button" aria-pressed={kind === 'purchase'} onClick={() => setKind('purchase')}>Gasto</button>
-        <button type="button" aria-pressed={kind === 'refund'} onClick={() => { setKind('refund'); setRepeat(false) }}>Devolución</button>
+      {fee > 0 && <p className="small muted">{t('Comisión informada por el banco','Fee reported by the bank')}: {money(fee)} USD. {t('Se muestra aparte del importe del consumo.','Shown separately from the purchase amount.')}</p>}
+      <div className="seg" role="group" aria-label={t('Tipo','Type')}>
+        <button type="button" aria-pressed={kind === 'purchase'} onClick={() => setKind('purchase')}>{t('Gasto','Expense')}</button>
+        <button type="button" aria-pressed={kind === 'refund'} onClick={() => { setKind('refund'); setRepeat(false) }}>{t('Devolución','Refund')}</button>
       </div>
       <fieldset tabIndex={-1} data-field="category" aria-describedby={fieldError === 'category' ? 'tx-category-error' : undefined} aria-invalid={fieldError === 'category'} style={{ border: 0, padding: 0, margin: '14px 0 0' }}>
-        <legend className="small muted" style={{ fontWeight: 600, marginBottom: 8 }}>Categoría</legend>
+        <legend className="small muted" style={{ fontWeight: 600, marginBottom: 8 }}>{t('Categoría','Category')}</legend>
         <div className="chips">
           {tops.map((c) => (
             <button type="button" key={c.id} className="chip" aria-pressed={selectedParent === c.id && categoryId === c.id} onClick={() => setCategoryId(c.id)}>
@@ -225,7 +228,7 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
       {fieldError === 'category' && <p id="tx-category-error" className="error" role="alert">{error}</p>}
       <div className="grid-2">
         <label className="field">
-          <span id="tx-account-label">Cuenta</span>
+          <span id="tx-account-label">{t('Cuenta','Account')}</span>
           <select className="select" data-field="account" aria-labelledby="tx-account-label" aria-invalid={fieldError === 'account'} aria-describedby={fieldError === 'account' ? 'tx-account-error' : undefined} value={effectiveAccount} onChange={(e) => setAccountId(e.target.value)}>
             {choices.map((a) => (
               <option key={a.id} value={a.id}>
@@ -237,55 +240,55 @@ export function TxForm({ tx, onDone, defaultAccountId, onStateChange, onReplace 
           {fieldError === 'account' && <span id="tx-account-error" className="error" role="alert">{error}</span>}
         </label>
         <label className="field">
-          <span id="tx-when-label">Fecha y hora</span>
+          <span id="tx-when-label">{t('Fecha y hora','Date and time')}</span>
           <input className="input" data-field="when" aria-labelledby="tx-when-label" aria-invalid={fieldError === 'when'} aria-describedby={fieldError === 'when' ? 'tx-when-error' : undefined} type="datetime-local" required value={when} onChange={(e) => { dateTouched.current = true; setWhen(e.target.value) }} />
           {fieldError === 'when' && <span id="tx-when-error" className="error" role="alert">{error}</span>}
         </label>
       </div>
       {!repeat && <label className="field">
-        <span id="tx-timezone-label">Zona horaria del gasto</span>
+        <span id="tx-timezone-label">{t('Zona horaria del gasto','Expense time zone')}</span>
         <select className="select" aria-labelledby="tx-timezone-label" value={timezone} onChange={(e) => chooseTimezone(e.target.value)}>
           {timezones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll('_', ' ')}</option>)}
         </select>
       </label>}
       {!tx && !repeat && <div>
         <button type="button" className="btn btn-sm" disabled={busy || locating} onClick={useLocation}>
-          {locating ? 'Detectando zona horaria…' : 'Detectar zona con mi ubicación'}
+          {locating ? t('Detectando zona horaria…','Detecting time zone…') : t('Detectar zona con mi ubicación','Detect time zone from my location')}
         </button>
         <div className={locationMessage ? 'hint' : undefined} role="status">{locationMessage}</div>
       </div>}
       <label className="field">
-        <span>Comercio</span>
-        <input className="input" name="merchant" autoComplete="off" maxLength={120} placeholder="Ej. Supermaxi…" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+        <span>{t('Comercio','Merchant')}</span>
+        <input className="input" name="merchant" autoComplete="off" maxLength={120} placeholder={t('Ej. Supermaxi…','E.g. grocery store…')} value={merchant} onChange={(e) => setMerchant(e.target.value)} />
       </label>
       <details className="more" open={!!tx?.notes}>
-        <summary>Notas</summary>
-        <textarea className="textarea" maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} aria-label="Notas" />
+        <summary>{t('Notas','Notes')}</summary>
+        <textarea className="textarea" maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} aria-label={t('Notas','Notes')} />
       </details>
       {!tx && kind === 'purchase' && (
         <label className="check">
           <input type="checkbox" checked={repeat} onChange={(e) => { if (e.target.checked) chooseTimezone(timezone); setRepeat(e.target.checked) }} />
-          <span>Repetir cada mes este día (gasto fijo)</span>
+          <span>{t('Repetir cada mes este día (gasto fijo)','Repeat on this day each month (recurring expense)')}</span>
         </label>
       )}
       {categoryChanged && (
         <label className="check">
           <input type="checkbox" checked={learn} onChange={(e) => setLearn(e.target.checked)} />
-          <span>Usar siempre {categoryName} para “{merchant.trim()}”</span>
+          <span>{t('Usar siempre','Always use')} {categoryName} {t('para','for')} “{merchant.trim()}”</span>
         </label>
       )}
-      {pending && <p className="small muted">Este gasto llegó por correo. Revísalo y confírmalo.</p>}
-      {error && !fieldError && <p className={error.startsWith('Confirmación cancelada') ? 'hint' : 'error'} role={error.startsWith('Confirmación cancelada') ? 'status' : 'alert'}>{error}</p>}
+      {pending && <p className="small muted">{t('Este gasto llegó por correo. Revísalo y confírmalo.','This expense came from email. Review and confirm it.')}</p>}
+      {error && !fieldError && <p className={error.startsWith('Confirmación cancelada') || error.startsWith('Confirmation was cancelled') ? 'hint' : 'error'} role={error.startsWith('Confirmación cancelada') || error.startsWith('Confirmation was cancelled') ? 'status' : 'alert'}>{error}</p>}
       {conflict && onReplace && <button type="button" className="btn" onClick={async () => {
-        if (await ask({ title: '¿Cargar la versión actual?', body: 'Se descartarán los cambios de este formulario.', cancel: 'Seguir editando', confirm: 'Cargar versión actual' })) onReplace(conflict)
-      }}>Cargar versión actual</button>}
+        if (await ask({ title: t('¿Cargar la versión actual?','Load the current version?'), body: t('Se descartarán los cambios de este formulario.','Changes in this form will be discarded.'), cancel: t('Seguir editando','Keep editing'), confirm: t('Cargar versión actual','Load current version') })) onReplace(conflict)
+      }}>{t('Cargar versión actual','Load current version')}</button>}
       {pending ? (
-        <button className="btn btn-primary btn-block" disabled={busy} onClick={() => (confirmRef.current = true)}>{busy ? 'Guardando…' : 'Confirmar gasto'}</button>
+        <button className="btn btn-primary btn-block" disabled={busy} onClick={() => (confirmRef.current = true)}>{busy ? t('Guardando…','Saving…') : t('Confirmar gasto','Confirm expense')}</button>
       ) : (
-        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Guardando…' : tx ? 'Guardar cambios' : 'Guardar gasto'}</button>
+        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? t('Guardando…','Saving…') : tx ? t('Guardar cambios','Save changes') : t('Guardar gasto','Save expense')}</button>
       )}
       {tx && (
-        <button type="button" disabled={busy} className="btn btn-danger btn-block" onClick={remove}>Borrar gasto</button>
+        <button type="button" disabled={busy} className="btn btn-danger btn-block" onClick={remove}>{t('Borrar gasto','Delete expense')}</button>
       )}
       </fieldset>
     </form>

@@ -126,6 +126,152 @@ func (e *testEnv) prefs(t *testing.T, p store.NotificationPreferences) {
 	}
 }
 
+func sharedInvitation(t *testing.T, e *testEnv) string {
+	t.Helper()
+	ctx := context.Background()
+	owner := auth.NewID()
+	e.addUser(t, owner)
+	group := store.SharedGroup{ID: auth.NewID(), Name: "Private household", Currency: "EUR"}
+	if err := e.st.CreateSharedGroup(ctx, owner, group); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.InviteSharedMember(ctx, group.ID, owner, e.uid+"@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	return group.ID
+}
+
+func TestSharedPushRespectsPrivacyLanguageAndDeduplication(t *testing.T) {
+	e := newTestEnv(t)
+	group := sharedInvitation(t, e)
+	if _, err := e.st.DB.Exec(`UPDATE users SET language='en' WHERE id=?`, e.uid); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(t)
+	e.tick(t)
+	if len(e.sender.calls) != 1 {
+		t.Fatalf("got %d deliveries", len(e.sender.calls))
+	}
+	p := e.sender.calls[0]
+	if p.Title != "Shared expenses" || p.URL != "/compartidos" || !strings.Contains(p.Body, "invitation") || strings.Contains(p.Body, "Private household") {
+		t.Fatalf("unexpected payload: %+v", p)
+	}
+	if p.UserID != e.uid || p.Tag == "" {
+		t.Fatalf("missing delivery identity: %+v", p)
+	}
+	// Declining an invite removes access to any unsent notifications.
+	if err := e.st.DeclineSharedInvite(context.Background(), group, e.uid); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSharedPushRechecksPreferencesAndMembershipAfterQuietHours(t *testing.T) {
+	e := newTestEnv(t)
+	group := sharedInvitation(t, e)
+	p := store.DefaultNotificationPreferences()
+	p.QuietEnabled = true
+	p.QuietStart = 0
+	p.QuietEnd = 1439
+	e.prefs(t, p)
+	e.tick(t)
+	if len(e.sender.calls) != 0 {
+		t.Fatal("delivered during quiet hours")
+	}
+	preferences := store.SharedAlertPreferences{Invitations: false, Expenses: true, Closures: true, Payments: true}
+	if err := e.st.SetSharedAlertPreferences(context.Background(), e.uid, preferences); err != nil {
+		t.Fatal(err)
+	}
+	p.QuietEnabled = false
+	e.prefs(t, p)
+	e.tick(t)
+	if len(e.sender.calls) != 0 {
+		t.Fatal("delivered after preference was disabled")
+	}
+	preferences.Invitations = true
+	if err := e.st.SetSharedAlertPreferences(context.Background(), e.uid, preferences); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.DeclineSharedInvite(context.Background(), group, e.uid); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(t)
+	if len(e.sender.calls) != 0 {
+		t.Fatal("delivered after membership was revoked")
+	}
+}
+
+func TestSharedPushUsesLanguageAtDelivery(t *testing.T) {
+	e := newTestEnv(t)
+	sharedInvitation(t, e)
+	p := store.DefaultNotificationPreferences()
+	p.QuietEnabled = true
+	p.QuietStart = 0
+	p.QuietEnd = 1439
+	e.prefs(t, p)
+	e.tick(t)
+	if _, err := e.st.DB.Exec(`UPDATE users SET language='en' WHERE id=?`, e.uid); err != nil {
+		t.Fatal(err)
+	}
+	p.QuietEnabled = false
+	e.prefs(t, p)
+	e.tick(t)
+	if len(e.sender.calls) != 1 || e.sender.calls[0].Title != "Shared expenses" {
+		t.Fatalf("language at delivery: %+v", e.sender.calls)
+	}
+}
+
+func TestSharedPushForExpensesClosuresAndPayments(t *testing.T) {
+	e := newTestEnv(t)
+	ctx := context.Background()
+	group := sharedInvitation(t, e)
+	var owner, invitation string
+	if err := e.st.DB.QueryRow(`SELECT created_by FROM shared_groups WHERE id=?`, group).Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.DB.QueryRow(`SELECT id FROM shared_alerts WHERE group_id=? AND user_id=?`, group, e.uid).Scan(&invitation); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.MarkSharedAlertRead(ctx, e.uid, invitation); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.AcceptSharedInvite(ctx, group, e.uid); err != nil {
+		t.Fatal(err)
+	}
+	date := e.c.Now().UTC().Format("2006-01-02")
+	expense := store.SharedExpense{ID: auth.NewID(), GroupID: group, PayerID: owner, CreatedBy: owner, AmountCents: 3000, Date: date, Category: "Food", DescriptionEnc: []byte("ciphertext")}
+	if err := e.st.AddSharedExpense(ctx, expense); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(t)
+	if len(e.sender.calls) != 1 || !strings.Contains(e.sender.calls[0].Body, "gasto compartido") {
+		t.Fatalf("expense: %+v", e.sender.calls)
+	}
+	closure, err := e.st.CloseSharedPeriod(ctx, group, owner, date, date)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.tick(t)
+	if len(e.sender.calls) != 2 || !strings.Contains(e.sender.calls[1].Body, "cerrado") {
+		t.Fatalf("closure: %+v", e.sender.calls)
+	}
+	var payment string
+	if err := e.st.DB.QueryRow(`SELECT id FROM shared_payments WHERE closure_id=?`, closure).Scan(&payment); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.RecordSharedPayment(ctx, group, owner, payment, "cash"); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(t)
+	if len(e.sender.calls) != 3 || !strings.Contains(e.sender.calls[2].Body, "pago compartido") {
+		t.Fatalf("payment: %+v", e.sender.calls)
+	}
+	for _, p := range e.sender.calls {
+		if strings.Contains(p.Body, "30") || strings.Contains(p.Body, "Private household") {
+			t.Fatalf("private data in push: %+v", p)
+		}
+	}
+}
+
 func TestRetryAndGone(t *testing.T) {
 	for _, status := range []int{201, 404, 410, 429, 500} {
 		t.Run(string(rune(status)), func(t *testing.T) {

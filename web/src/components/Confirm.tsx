@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useSharedLanguage } from '../lib/sharedLanguage'
 
 export type ConfirmOptions = {
   title: string
@@ -17,6 +18,7 @@ const Ctx = createContext<Ask>(async () => false)
  * Esc o clic fuera cancelan y el foco arranca en "Cancelar" para que Enter nunca borre por accidente.
  */
 export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const language = useSharedLanguage()
   const [opts, setOpts] = useState<ConfirmOptions | null>(null)
   const resolver = useRef<((v: boolean) => void) | null>(null)
   const ref = useRef<HTMLDialogElement>(null)
@@ -65,7 +67,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             {opts.body && <p id="confirm-body" className="muted">{opts.body}</p>}
             <div className="confirm-actions">
               <button ref={cancelRef} type="button" className="btn" onClick={() => finish(false)}>
-                {opts.cancel ?? 'Cancelar'}
+                {opts.cancel ?? (language === 'en' ? 'Cancel' : 'Cancelar')}
               </button>
               <button type="button" className={`btn ${opts.danger ? 'btn-danger-solid' : 'btn-primary'}`} onClick={() => finish(true)}>
                 {opts.confirm}

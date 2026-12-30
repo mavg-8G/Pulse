@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { apiQuery, change, insights, readState, saveState, stateParams, stateRange } from './reports'
 import type { ReportSummary } from './types'
+import { setSharedLanguage } from './sharedLanguage'
 
 describe('estado de Reportes', () => {
   beforeEach(() => sessionStorage.clear())
@@ -43,6 +44,15 @@ const name = (id: string) => ({ comida: 'Comida', ocio: 'Ocio' })[id] ?? id
 const money = (s: string) => s.replace(/ /g, ' ')
 
 describe('conclusiones', () => {
+  it('traduce conclusiones dinámicas sin alterar los nombres de categorías o comercios', () => {
+    setSharedLanguage('en')
+    try {
+      const results = insights(base, name).map((x) => money(x.text))
+      expect(results[0]).toContain('You spent $30.00 more than in the previous period')
+      expect(results.some((s) => s.includes('Comida') && s.includes('rose by'))).toBe(true)
+      expect(results.some((s) => s.includes('Supermaxi') && s.includes('Your top merchant'))).toBe(true)
+    } finally { setSharedLanguage('es') }
+  })
   it('solo usa cifras del resumen y porcentajes cuando el periodo anterior es comparable', () => {
     const t = insights(base, name).map((x) => money(x.text))
     expect(t[0]).toBe('Gastaste $30,00 más que en el periodo anterior (+21,4 %).')

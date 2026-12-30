@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
+import { useText } from '../lib/i18n'
 
 /** Acumulado del mes como área: línea del mes actual, la del mes anterior punteada y el tope como guía. */
 export function PulseArea({ current, previous, previousName, days, budget, label }: { current: number[]; previous?: number[]; previousName?: string; days: number; budget?: number; label: string }) {
+  const t = useText()
   const W = 600
   const H = 160
   const seen = Math.max(1, ...current, ...(previous ?? []))
@@ -35,7 +37,7 @@ export function PulseArea({ current, previous, previousName, days, budget, label
       {last >= 0 && <span className="pulse-area-dot" style={{ left: `${(x(last) / W) * 100}%`, top: `${(y(current[last]) / H) * 100}%` }} aria-hidden="true" />}
       </div>
       <div className="pulse-axis" aria-hidden="true"><span>1</span>{last > 0 && last < days - 1 && <span style={{ left: `${(x(last) / W) * 100}%` }}>{last + 1}</span>}<span>{days}</span></div>
-      <div className="pulse-legend" aria-hidden="true"><span><i className="k-now" />Este mes</span>{previous && previous.length > 1 && <span><i className="k-prev" />{previousName}</span>}{showBudget && <span><i className="k-budget" />Presupuesto</span>}</div>
+      <div className="pulse-legend" aria-hidden="true"><span><i className="k-now" />{t('Este mes', 'This month')}</span>{previous && previous.length > 1 && <span><i className="k-prev" />{previousName}</span>}{showBudget && <span><i className="k-budget" />{t('Presupuesto', 'Budget')}</span>}</div>
     </div>
   )
 }

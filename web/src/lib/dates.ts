@@ -1,3 +1,7 @@
+import { getLanguage } from './sharedLanguage'
+
+const locale = () => getLanguage() === 'en' ? 'en-US' : 'es-EC'
+
 export function deviceTimezone(fallback: string): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || fallback
 }
@@ -23,7 +27,7 @@ export function shiftMonth(month: string, delta: number): string {
 
 export function monthLabel(month: string): string {
   const [y, m] = month.split('-').map(Number)
-  const s = new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 15)))
+  const s = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 15)))
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
@@ -32,19 +36,19 @@ export function dayKey(iso: string, tz: string): string {
 }
 
 export function dayLabel(key: string, todayKey: string, yesterdayKey: string): string {
-  if (key === todayKey) return 'Hoy'
-  if (key === yesterdayKey) return 'Ayer'
+  if (key === todayKey) return getLanguage() === 'en' ? 'Today' : 'Hoy'
+  if (key === yesterdayKey) return getLanguage() === 'en' ? 'Yesterday' : 'Ayer'
   const [y, m, d] = key.split('-').map(Number)
-  const s = new Intl.DateTimeFormat('es-EC', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12)))
+  const s = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12)))
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 export function timeLabel(iso: string, tz: string): string {
-  return new Intl.DateTimeFormat('es-EC', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
+  return new Intl.DateTimeFormat(locale(), { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
 }
 
 export function dateTimeLabel(iso: string, tz: string): string {
-  return new Intl.DateTimeFormat('es-EC', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
+  return new Intl.DateTimeFormat(locale(), { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
 }
 
 /** ISO UTC → "AAAA-MM-DDTHH:MM" en la zona indicada. */

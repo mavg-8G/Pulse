@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dayKey, localDateTimeISO, monthLabel, monthOf, shiftMonth, toLocalInput } from './dates'
+import { setSharedLanguage } from './sharedLanguage'
 
 const gye = 'America/Guayaquil'
 
@@ -16,6 +17,11 @@ describe('fechas en la zona del usuario', () => {
   })
   it('nombre del mes en español', () => {
     expect(monthLabel('2026-10').toLowerCase()).toContain('octubre')
+  })
+  it('formats the month in the selected language without shifting its date', () => {
+    setSharedLanguage('en')
+    try { expect(monthLabel('2026-10')).toContain('October') }
+    finally { setSharedLanguage('es') }
   })
   it('convierte la hora según el lugar y la fecha de la compra', () => {
     expect(localDateTimeISO('2026-12-10T17:00', gye)).toBe('2026-12-10T22:00:00.000Z')

@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
     const safeURL = (value) => {
       try {
         const u = new URL(value, self.location.origin)
-        if (u.origin === self.location.origin && ['/', '/plan', '/movimientos', '/ajustes'].includes(u.pathname)) return u.pathname + u.search
+        if (u.origin === self.location.origin && ['/', '/plan', '/movimientos', '/ajustes', '/compartidos'].includes(u.pathname)) return u.pathname + u.search
       } catch {}
       return '/'
     }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { money, moneyShort } from '../lib/money'
+import { useText } from '../lib/i18n'
 
 export interface ReportSeries {
   name: string
@@ -47,6 +48,7 @@ function useWidth() {
  * punteada y su rango como banda.
  */
 export function ReportLineChart({ label, labels, details, series, initial }: { label: string; labels: string[]; details?: string[]; series: ReportSeries[]; projected?: boolean; initial?: number }) {
+  const t = useText()
   const [selected, setSelected] = useState<number | null>(null)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [ref, width] = useWidth()
@@ -71,7 +73,7 @@ export function ReportLineChart({ label, labels, details, series, initial }: { l
   const tipLeft = Math.min(Math.max(x(active), 90), width - 90)
   return (
     <div className="report-line-chart">
-      <div className="report-chart-legend" role="group" aria-label="Series de la gráfica">
+      <div className="report-chart-legend" role="group" aria-label={t('Series de la gráfica', 'Chart series')}>
         {series.map((s) => (
           <button key={s.name} type="button" className="report-legend-item" aria-pressed={!hidden.has(s.name)} onClick={() => toggle(s.name)}>
             <i className={legendClass(s)} aria-hidden="true" />
@@ -80,7 +82,7 @@ export function ReportLineChart({ label, labels, details, series, initial }: { l
           </button>
         ))}
       </div>
-      <div ref={ref} className="report-chart-scroll" role="group" aria-label={`Gráfica: ${label.toLowerCase()}. Usa las flechas para recorrer los puntos.`} tabIndex={0}
+      <div ref={ref} className="report-chart-scroll" role="group" aria-label={t(`Gráfica: ${label.toLowerCase()}. Usa las flechas para recorrer los puntos.`, `Chart: ${label.toLowerCase()}. Use the arrow keys to navigate points.`)} tabIndex={0}
         onKeyDown={(e) => {
           const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, Home: -labels.length, End: labels.length }
           if (e.key in step) {

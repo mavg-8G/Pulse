@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { centsToInput, money, parseAmount } from './money'
+import { setSharedLanguage } from './sharedLanguage'
 
 describe('parseAmount', () => {
   const ok: [string, number][] = [
@@ -38,5 +39,10 @@ describe('formato', () => {
   it('muestra en formato de Ecuador', () => {
     expect(money(1768).replace(/\s/g, '')).toMatch(/\$17,68|US\$17,68/)
     expect(centsToInput(123456)).toBe('1234,56')
+  })
+  it('formats English amounts and keeps their editable value unambiguous', () => {
+    setSharedLanguage('en')
+    try { expect(money(1768)).toBe('$17.68'); expect(centsToInput(123456)).toBe('1234.56') }
+    finally { setSharedLanguage('es') }
   })
 })

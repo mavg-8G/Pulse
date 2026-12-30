@@ -122,6 +122,7 @@ func (s *Store) DeleteUserPreservingShared(ctx context.Context, userID string, k
 			`UPDATE shared_groups SET created_by=? WHERE created_by=?`,
 			`UPDATE shared_expenses SET payer_id=? WHERE payer_id=?`,
 			`UPDATE shared_expenses SET created_by=? WHERE created_by=?`,
+			`UPDATE shared_expense_changes SET actor_id=? WHERE actor_id=?`,
 			`UPDATE shared_closures SET created_by=? WHERE created_by=?`,
 			`UPDATE shared_closure_contributions SET user_id=? WHERE user_id=?`,
 			`UPDATE shared_cohort_contributions SET user_id=? WHERE user_id=?`,

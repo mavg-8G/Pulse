@@ -113,7 +113,10 @@ func (s *Store) InviteSharedMember(ctx context.Context, groupID, userID, email s
 		if isUnique(err) {
 			return Conflict("La persona ya pertenece al grupo o tiene una invitación.")
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return s.sharedAlertsTx(ctx, tx, groupID, userID, "invitation", invitee)
 	})
 }
 
@@ -181,7 +184,10 @@ func (s *Store) AddSharedExpense(ctx context.Context, e SharedExpense) error {
 			return Conflict("El periodo ya está cerrado.")
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO shared_expenses(id,group_id,payer_id,created_by,amount_cents,expense_date,category,description_enc,created_at) VALUES(?,?,?,?,?,?,?,?,?)`, e.ID, e.GroupID, e.PayerID, e.CreatedBy, e.AmountCents, e.Date, e.Category, e.DescriptionEnc, s.now())
-		return err
+		if err != nil {
+			return err
+		}
+		return s.sharedAlertsTx(ctx, tx, e.GroupID, e.CreatedBy, "expense", "")
 	})
 }
 
@@ -350,7 +356,7 @@ func (s *Store) CloseSharedPeriodPreviewChecked(ctx context.Context, groupID, us
 				return err
 			}
 		}
-		return nil
+		return s.sharedAlertsTx(ctx, tx, groupID, userID, "closure", "")
 	})
 	if err != nil {
 		return "", err
@@ -367,7 +373,10 @@ func (s *Store) RecordSharedPayment(ctx context.Context, groupID, userID, paymen
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `UPDATE shared_payments SET method=?,paid_at=?,recorded_by=? WHERE id=? AND paid_at IS NULL AND ((from_user_id=? OR to_user_id=?) OR (EXISTS (SELECT 1 FROM shared_closures c JOIN shared_groups g ON g.id=c.group_id WHERE c.id=shared_payments.closure_id AND g.created_by=? AND g.id=?) AND EXISTS (SELECT 1 FROM shared_closures c JOIN shared_departures d ON d.group_id=c.group_id WHERE c.id=shared_payments.closure_id AND d.user_id IN (shared_payments.from_user_id,shared_payments.to_user_id)))) AND closure_id IN (SELECT id FROM shared_closures WHERE group_id=?)`, method, s.now(), userID, paymentID, userID, userID, userID, groupID, groupID)
-		return affected(res, err)
+		if err := affected(res, err); err != nil {
+			return err
+		}
+		return s.sharedAlertsTx(ctx, tx, groupID, userID, "payment", "")
 	})
 }
 
@@ -577,6 +586,9 @@ func (s *Store) leaveSharedTx(ctx context.Context, tx *sql.Tx, groupID, userID s
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO shared_departures(group_id,user_id,left_at) VALUES(?,?,?)`, groupID, userID, TS(now)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE shared_alerts SET read_at=COALESCE(read_at,?) WHERE group_id=? AND user_id=?`, TS(now), groupID, userID); err != nil {
 		return err
 	}
 	// The remaining accepted member with the lowest ID takes ownership. If nobody

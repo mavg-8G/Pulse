@@ -11,13 +11,14 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 function snapshot() { return current }
+export function getLanguage() { return current }
 function publish(language: SharedLanguage) {
   if (current === language) return
   current = language
   for (const listener of listeners) listener()
 }
 
-// This preference applies to the shared-expense page and its navigation links.
+// The signed-in account saves its choice; local storage keeps it across tabs.
 export function setSharedLanguage(language: SharedLanguage) {
   publish(language)
   try { localStorage.setItem(key, language) } catch { /* keep the in-memory choice */ }

@@ -7,6 +7,7 @@ import { clearBrowserPush } from './push'
 import { flush, loadOutbox, resetOutbox } from './outbox'
 import { warmCache } from './offline'
 import { closeVault, currentUser, openVault, wipeVaults } from './vault'
+import { setSharedLanguage } from './sharedLanguage'
 
 interface AuthInfo {
   state: AuthState | 'loading' | 'offline'
@@ -39,13 +40,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const request = ++revision.current
     const valid = () => request === revision.current
     try {
-      const readState = () => get<{ state: AuthState; email?: string; methods?: string[] }>('/api/auth/state')
+      const readState = () => get<{ state: AuthState; email?: string; methods?: string[]; language?: 'es'|'en' }>('/api/auth/state')
       const r = await readState().catch((e) => {
         // Un solo reintento de lectura ante una interrupción transitoria en línea.
         if (valid() && e instanceof ApiError && e.status === 0 && navigator.onLine !== false) return readState()
         throw e
       })
       if (!valid()) return
+      if (r.language) setSharedLanguage(r.language)
       if (r.state === 'full') {
         const me = await get<Me>('/api/me')
         if (!valid()) return

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../components/Toast'
 import { api, errorMessage } from '../lib/api'
 import { mailTimezoneHeaders } from '../lib/mailTimezone'
+import { text, useText } from '../lib/i18n'
 
 /**
  * Google vuelve aquí con ?code=…&state=… tras aceptar el permiso. El canje se hace con
@@ -11,6 +12,7 @@ import { mailTimezoneHeaders } from '../lib/mailTimezone'
  * borra de la barra de direcciones de inmediato.
  */
 export function GmailCallback() {
+  const t = useText()
   const navigate = useNavigate()
   const toast = useToast()
   const qc = useQueryClient()
@@ -26,7 +28,7 @@ export function GmailCallback() {
     const denied = q.get('error')
     window.history.replaceState(null, '', '/ajustes/gmail')
     if (denied) {
-      setError(denied === 'access_denied' ? 'Cancelaste el permiso en Google. Gmail no se conectó.' : 'Google no completó la conexión.')
+      setError(denied === 'access_denied' ? text('Cancelaste el permiso en Google. Gmail no se conectó.', 'You canceled Google permission. Gmail was not connected.') : text('Google no completó la conexión.', 'Google did not complete the connection.'))
       return
     }
     if (!code || !state) {
@@ -37,7 +39,7 @@ export function GmailCallback() {
       .then((r) => {
         qc.invalidateQueries({ queryKey: ['gmail'] })
         qc.invalidateQueries({ queryKey: ['activity'] })
-        toast(`Gmail conectado: ${r.email}. Buscando gastos de los últimos 90 días…`)
+        toast(text(`Gmail conectado: ${r.email}. Buscando gastos de los últimos 90 días…`, `Gmail connected: ${r.email}. Looking for expenses from the last 90 days…`))
         navigate('/ajustes', { replace: true })
       })
       .catch((e) => setError(errorMessage(e)))
@@ -46,15 +48,15 @@ export function GmailCallback() {
   return (
     <>
       <div className="page-head">
-        <h1>Conectar Gmail</h1>
+        <h1>{t('Conectar Gmail', 'Connect Gmail')}</h1>
       </div>
       {error ? (
         <div className="stack">
           <p className="error" role="alert">{error}</p>
-          <Link className="btn" to="/ajustes">Volver a Ajustes</Link>
+          <Link className="btn" to="/ajustes">{t('Volver a Ajustes', 'Back to Settings')}</Link>
         </div>
       ) : (
-        <p className="muted">Terminando la conexión con Google…</p>
+        <p className="muted">{t('Terminando la conexión con Google…', 'Finishing the Google connection…')}</p>
       )}
     </>
   )

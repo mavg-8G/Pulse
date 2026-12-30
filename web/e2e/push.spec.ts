@@ -62,14 +62,14 @@ test('el service worker recibe push, abre el plan y rechaza otra cuenta', async 
       return { url: client.url, navigate: (url: string) => client.navigate(url), focus: async () => client }
     }) })
   })
-  const deliver = async (userID: string, tag: string) => worker.evaluate(async ({ userID, tag }) => {
-    const event = new PushEvent('push', { data: JSON.stringify({ title: 'Aviso de presupuesto', body: 'Alcanzaste el 80 %.', url: '/plan', user_id: userID, tag }) })
+  const deliver = async (userID: string, tag: string, url = '/plan') => worker.evaluate(async ({ userID, tag, url }) => {
+    const event = new PushEvent('push', { data: JSON.stringify({ title: 'Aviso de presupuesto', body: 'Alcanzaste el 80 %.', url, user_id: userID, tag }) })
     let pending: Promise<unknown> = Promise.resolve()
     // Captura la vida útil de un evento sintético; se ejecuta el listener del SW real.
     Object.defineProperty(event, 'waitUntil', { value: (promise: Promise<unknown>) => { pending = promise } })
     self.dispatchEvent(event)
     await pending
-  }, { userID, tag })
+  }, { userID, tag, url })
   await page.goto('/movimientos')
   await deliver(me.id, 'budget-e2e')
   const notifications = () => worker.evaluate(() => (self as unknown as { pulseNotifications: { options: NotificationOptions }[] }).pulseNotifications.map((n) => ({ body: n.options.body, tag: n.options.tag })))
@@ -86,6 +86,18 @@ test('el service worker recibe push, abre el plan y rechaza otra cuenta', async 
   })
   await expect(page).toHaveURL((url) => url.pathname === '/plan')
   await expect(page.getByRole('heading', { name: 'Plan de gastos' })).toBeVisible()
+  await deliver(me.id, 'shared-e2e', '/compartidos')
+  await worker.evaluate(async () => {
+    const sw = self as unknown as ServiceWorkerGlobalScope & { pulseNotifications: { options: NotificationOptions }[] }
+    const n = sw.pulseNotifications.find((n) => n.options.tag === 'shared-e2e')!
+    const event = new Event('notificationclick')
+    Object.defineProperty(event, 'notification', { value: { data: n.options.data, close: () => { sw.pulseNotifications = [] } } })
+    let pending: Promise<unknown> = Promise.resolve()
+    Object.defineProperty(event, 'waitUntil', { value: (promise: Promise<unknown>) => { pending = promise } })
+    sw.dispatchEvent(event)
+    await pending
+  })
+  await expect(page).toHaveURL((url) => url.pathname === '/compartidos')
   await deliver('another-user', 'wrong-user')
   expect((await notifications()).map((n) => n.tag)).not.toContain('wrong-user')
   // El logout impide mostrar una entrega en vuelo de la sesión anterior.

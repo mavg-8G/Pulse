@@ -3,6 +3,7 @@ import { errorMessage, onStepUpRequired, post } from '../lib/api'
 import { useMe } from '../lib/queries'
 import { passkeyAssertion, passkeyError, passkeysSupported } from '../lib/webauthn'
 import { Sheet } from './Sheet'
+import { useSharedLanguage } from '../lib/sharedLanguage'
 
 /**
  * Re-autenticación para acciones sensibles (cambiar contraseña, factores, etc.).
@@ -10,6 +11,8 @@ import { Sheet } from './Sheet'
  * confirma, la petición original se reintenta sola.
  */
 export function StepUpHost() {
+  const language = useSharedLanguage()
+  const t = (es: string, en: string) => language === 'en' ? en : es
   const [open, setOpen] = useState(false)
   const resolver = useRef<((ok: boolean) => void) | null>(null)
   const { data: me } = useMe()
@@ -63,19 +66,19 @@ export function StepUpHost() {
   }
   const hasPasskey = (me?.mfa.passkeys ?? 0) > 0 && passkeysSupported()
   return (
-    <Sheet open={open} title="Confirma que eres tú" onClose={() => finish(false)}>
+    <Sheet open={open} title={t('Confirma que eres tú','Confirm it is you')} onClose={() => finish(false)}>
       <div className="stack">
-        <p className="muted">Esta acción cambia la seguridad de tu cuenta. Verifica tu identidad para continuar.</p>
+        <p className="muted">{t('Esta acción cambia la seguridad de tu cuenta. Verifica tu identidad para continuar.','This action changes your account security. Verify your identity to continue.')}</p>
         {hasPasskey && (
-          <button className="btn btn-primary btn-block" onClick={withPasskey} disabled={busy}>Usar mi passkey</button>
+          <button className="btn btn-primary btn-block" onClick={withPasskey} disabled={busy}>{t('Usar mi passkey','Use my passkey')}</button>
         )}
         {me?.mfa.totp && (
           <form onSubmit={withCode} className="stack">
             <label className="field">
-              <span>Código de tu app de autenticación</span>
+              <span>{t('Código de tu app de autenticación','Code from your authenticator app')}</span>
               <input className="input num" inputMode="numeric" autoComplete="one-time-code" required maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} />
             </label>
-            <button className={`btn btn-block ${hasPasskey ? '' : 'btn-primary'}`} disabled={busy}>Verificar código</button>
+            <button className={`btn btn-block ${hasPasskey ? '' : 'btn-primary'}`} disabled={busy}>{t('Verificar código','Verify code')}</button>
           </form>
         )}
         {error && <p className="error" role="alert">{error}</p>}
